@@ -167,7 +167,7 @@ img.Image _cropRatio(img.Image source, double targetRatio) {
 }
 
 List<String> _wrap(String value, int maxChars) {
-  final words = value.split(RegExp(r'\\s+'));
+  final words = value.split(RegExp(r'\s+'));
   final lines = <String>[];
   var current = '';
   for (final word in words) {
