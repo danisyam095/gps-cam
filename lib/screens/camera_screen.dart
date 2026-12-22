@@ -305,6 +305,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         'bytes': input,
         'ratio': _ratio,
         'enabled': prefs.overlayEnabled,
+        'template': prefs.overlayTemplate,
         'quality': prefs.jpegQuality,
         'address': snapshot?.address ?? 'Alamat tidak tersedia',
         'latitude': snapshot?.latitude,
@@ -428,7 +429,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
               left: 12,
               right: 12,
               bottom: 14,
-              child: _LocationOverlay(snapshot: _location!),
+              child: _LocationOverlay(snapshot: _location!, template: AppPreferences.instance.overlayTemplate),
             ),
         ],
       ),
@@ -573,8 +574,9 @@ class _GridPainter extends CustomPainter {
 }
 
 class _LocationOverlay extends StatelessWidget {
-  const _LocationOverlay({required this.snapshot});
+  const _LocationOverlay({required this.snapshot, required this.template});
   final LocationSnapshot snapshot;
+  final String template;
   @override
   Widget build(BuildContext context) {
     final date = DateTime.now();
