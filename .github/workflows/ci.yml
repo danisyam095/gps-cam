@@ -45,12 +45,19 @@ jobs:
         run: |
           APK="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
           SIZE=$(stat -c%s "$APK")
-          MAX=$((30 * 1024 * 1024))
+          MAX=30000000
           echo "ARM64 APK size: $SIZE bytes"
           if [ "$SIZE" -ge "$MAX" ]; then
             echo "::error::ARM64 APK exceeds the 30 MiB budget."
             exit 1
           fi
+      - name: Upload optimized ARM64 release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: gps-cam-arm64-release-apk
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
