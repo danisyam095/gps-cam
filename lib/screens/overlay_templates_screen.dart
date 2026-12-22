@@ -100,8 +100,8 @@ class _TemplateOption extends StatelessWidget {
                 aspectRatio: 16 / 9,
                 child: Stack(fit: StackFit.expand, children: [
                   const ColoredBox(color: Color(0xFF34463C)),
-                  const Center(child: Icon(Icons.landscape_outlined, size: 55,
-                      color: Color(0x557FFFFFFF))),
+                  Center(child: Icon(Icons.landscape_outlined, size: 55,
+                      color: Colors.white.withValues(alpha: 0.34))),
                   Align(alignment: Alignment.bottomCenter, child: Container(
                     margin: const EdgeInsets.all(9),
                     padding: const EdgeInsets.all(9),
