@@ -58,13 +58,40 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         return;
       }
       _cameraIndex = _cameraIndex.clamp(0, _cameras.length - 1);
-      final controller = CameraController(
-        _cameras[_cameraIndex],
+      CameraController? controller;
+      CameraException? lastError;
+      for (final preset in [
         ResolutionPreset.max,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.jpeg,
-      );
-      await controller.initialize();
+        ResolutionPreset.veryHigh,
+        ResolutionPreset.high,
+        ResolutionPreset.medium,
+      ]) {
+        final candidate = CameraController(
+          _cameras[_cameraIndex],
+          preset,
+          enableAudio: false,
+          imageFormatGroup: ImageFormatGroup.jpeg,
+        );
+        try {
+          await candidate.initialize();
+          controller = candidate;
+          break;
+        } on CameraException catch (error) {
+          await candidate.dispose();
+          lastError = error;
+          if (error.code == 'CameraAccessDenied' ||
+              error.code == 'CameraAccessDeniedWithoutPrompt' ||
+              error.code == 'CameraAccessRestricted') {
+            rethrow;
+          }
+        }
+      }
+      if (controller == null) {
+        throw lastError ?? CameraException(
+          'CameraUnavailable',
+          'Tidak ada resolusi kamera yang kompatibel.',
+        );
+      }
       try {
         await controller.setFlashMode(_flashMode);
       } catch (_) {
