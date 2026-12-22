@@ -31,10 +31,12 @@ void main() {
     final standard = renderGpsWatermark({...base, 'template': 'Standar'});
     final compact = renderGpsWatermark({...base, 'template': 'Ringkas'});
 
-    expect(img.decodeImage(standard), isNotNull);
-    expect(img.decodeImage(compact), isNotNull);
-    expect(standard, isNotEmpty);
-    expect(compact, isNotEmpty);
+    final standardBytes = standard['bytes'] as Uint8List;
+    final compactBytes = compact['bytes'] as Uint8List;
+    expect(img.decodeImage(standardBytes), isNotNull);
+    expect(img.decodeImage(compactBytes), isNotNull);
+    expect(standardBytes, isNotEmpty);
+    expect(compactBytes, isNotEmpty);
   });
 
   test('watermark applies selected 4:3 crop', () {
@@ -45,7 +47,7 @@ void main() {
       'ratio': '4:3',
       'template': 'Standar',
     });
-    final decoded = img.decodeImage(result);
+    final decoded = img.decodeImage(result['bytes'] as Uint8List);
 
     expect(decoded, isNotNull);
     expect(decoded!.width / decoded.height, closeTo(4 / 3, 0.01));
