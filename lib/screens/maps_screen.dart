@@ -22,11 +22,13 @@ class _MapsScreenState extends State<MapsScreen> {
   String _query = '';
   bool _satellite = false;
 
-  List<PhotoRecord> get _photos => PhotoRepository.instance.photos
-      .where((photo) => photo.hasLocation)
-      .where((photo) => !AppPreferences.instance.showOnMap || photo.hasLocation)
-      .where((photo) => photo.address.toLowerCase().contains(_query.toLowerCase()))
-      .toList();
+  List<PhotoRecord> get _photos {
+    if (!AppPreferences.instance.showOnMap) return [];
+    return PhotoRepository.instance.photos
+        .where((photo) => photo.hasLocation)
+        .where((photo) => photo.address.toLowerCase().contains(_query.toLowerCase()))
+        .toList();
+  }
 
   Set<Marker> get _markers => _photos.map((photo) => Marker(
         markerId: MarkerId(photo.id),
