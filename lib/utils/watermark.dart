@@ -15,7 +15,7 @@ Map<String, Object> renderGpsWatermark(Map<String, dynamic> args) {
   }
 
   final enabled = args['enabled'] as bool? ?? true;
-  final quality = (args['quality'] as int? ?? 92).clamp(40, 100);
+  final quality = (args['quality'] as int? ?? 92).clamp(40, 100).toInt();
   final template = args['template'] as String? ?? 'Standar';
   if (enabled) {
     final width = photo.width;
@@ -170,7 +170,7 @@ img.Image _cropRatio(img.Image source, double targetRatio) {
 }
 
 List<String> _wrap(String value, int maxChars) {
-  final words = value.split(RegExp(r'\\s+'));
+  final words = value.split(RegExp(r'\s+'));
   final lines = <String>[];
   var current = '';
   for (final word in words) {
