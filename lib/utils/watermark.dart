@@ -1,5 +1,4 @@
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
 Map<String, Object> renderGpsWatermark(Map<String, dynamic> args) {
@@ -16,32 +15,39 @@ Map<String, Object> renderGpsWatermark(Map<String, dynamic> args) {
   }
 
   final enabled = args['enabled'] as bool? ?? true;
-  final quality = args['quality'] as int? ?? 92;
-  final compact = (args['template'] as String? ?? 'Standar') == 'Ringkas';
+  final quality = (args['quality'] as int? ?? 92).clamp(40, 100);
+  final template = args['template'] as String? ?? 'Standar';
   if (enabled) {
     final width = photo.width;
     final height = photo.height;
-
-    // Keep the watermark geometry proportional to the final photo dimensions.
     final scale = width / 1080.0;
     final pad = (12 * scale).round().clamp(10, 72).toInt();
-    final headerLine = (42 * scale).round();
-    final coordinateLine = (42 * scale).round();
-    final addressLine = (27 * scale).round();
-    final metricLabelLine = (22 * scale).round();
-    final metricValueLine = (34 * scale).round();
-    final gap = (8 * scale).round();
+    final headerLine = (42 * scale).round().clamp(24, 72).toInt();
+    final coordinateLine = (42 * scale).round().clamp(24, 72).toInt();
+    final addressLine = (27 * scale).round().clamp(18, 48).toInt();
+    final metricLabelLine = (22 * scale).round().clamp(14, 36).toInt();
+    final metricValueLine = (34 * scale).round().clamp(20, 56).toInt();
+    final gap = (8 * scale).round().clamp(5, 24).toInt();
 
+    final minimal = template == 'Minimalis';
+    final coordinateFocus = template == 'Koordinat';
+    final report = template == 'Laporan';
+    final compact = template == 'Ringkas' || minimal || coordinateFocus;
     final address = (args['address'] as String?)?.trim().isNotEmpty == true
         ? (args['address'] as String).trim()
         : 'Alamat tidak tersedia';
     final maxChars = ((width - (pad * 4)) / (12 * scale)).floor().clamp(24, 220).toInt();
-    final addressLines = _wrap(address, maxChars);
+    final addressLines = minimal ? <String>[] : _wrap(address, maxChars);
+
+    final showMetrics = !compact;
+    final showAccuracyOnly = coordinateFocus;
     final panelHeight = pad * 2 +
         headerLine +
         coordinateLine +
         (addressLines.length * addressLine) +
-        (compact ? 0 : gap + 2 + gap + metricLabelLine + metricValueLine);
+        (showMetrics ? gap + 2 + gap + metricLabelLine + metricValueLine : 0) +
+        (showAccuracyOnly ? metricValueLine : 0);
+
     final panelLeft = pad;
     final panelRight = width - pad;
     final panelBottom = height - pad;
@@ -53,7 +59,7 @@ Map<String, Object> renderGpsWatermark(Map<String, dynamic> args) {
       y1: top,
       x2: panelRight,
       y2: panelBottom,
-      color: img.ColorRgba8(0, 20, 12, 218),
+      color: img.ColorRgba8(0, 20, 12, 222),
     );
 
     final lime = img.ColorRgb8(183, 240, 0);
@@ -65,77 +71,74 @@ Map<String, Object> renderGpsWatermark(Map<String, dynamic> args) {
 
     final date = args['date'] as String? ?? '';
     final time = args['time'] as String? ?? '';
-    final latitude = args['latitude'] as double?;
-    final longitude = args['longitude'] as double?;
+    final latitude = args['latitude'] as num?;
+    final longitude = args['longitude'] as num?;
     final coordinate = latitude == null || longitude == null
         ? 'GPS tidak tersedia'
         : '${latitude.toStringAsFixed(6)}, ${longitude.toStringAsFixed(6)}';
+    final stamp = '$date  $time';
 
-    img.drawString(photo, 'GPS Cam',
-        font: img.arial24, x: x, y: y, color: white);
-    final stamp = 'Foto: $date  $time';
-    final stampWidth = (stamp.length * 7 * scale).round();
-    img.drawString(
-      photo,
-      stamp,
-      font: img.arial24,
-      x: (right - stampWidth).clamp(x + 80 * scale, right - 2).toInt(),
-      y: y + (6 * scale).round(),
-      color: white,
-    );
+    final heading = minimal
+        ? 'GPS CAM  ·  $stamp'
+        : coordinateFocus
+            ? 'KOORDINAT LOKASI'
+            : report
+                ? 'LAPORAN LOKASI'
+                : 'GPS Cam';
+    img.drawString(photo, heading, font: img.arial24, x: x, y: y, color: white);
+    if (!minimal && !coordinateFocus) {
+      final stampWidth = (stamp.length * 7 * scale).round();
+      img.drawString(
+        photo,
+        stamp,
+        font: img.arial24,
+        x: (right - stampWidth).clamp(x + 72 * scale, right - 2).toInt(),
+        y: y + (6 * scale).round(),
+        color: muted,
+      );
+    }
     y += headerLine;
 
-    img.drawString(photo, coordinate,
-        font: img.arial24, x: x, y: y, color: lime);
+    if (coordinateFocus) {
+      img.fillRect(photo, x1: x - (pad ~/ 2), y1: y - 2, x2: right,
+          y2: y + coordinateLine - 5, color: img.ColorRgba8(183, 240, 0, 28));
+    }
+    img.drawString(photo, coordinate, font: img.arial24, x: x, y: y, color: lime);
     y += coordinateLine;
 
     for (final line in addressLines) {
-      img.drawString(photo, line,
-          font: img.arial24, x: x, y: y, color: white);
+      img.drawString(photo, line, font: img.arial24, x: x, y: y, color: white);
       y += addressLine;
     }
 
-    if (!compact) {
+    if (showMetrics) {
       y += gap;
-      img.fillRect(
-        photo,
-        x1: x,
-        y1: y,
-        x2: right,
-        y2: y + 2,
-        color: muted,
-      );
+      img.fillRect(photo, x1: x, y1: y, x2: right, y2: y + 2, color: muted);
       y += 2 + gap;
-      final accuracy = args['accuracy'] as double?;
-      final altitude = args['altitude'] as double?;
-      final speed = args['speed'] as double?;
-      final heading = args['heading'] as double?;
+      final accuracy = args['accuracy'] as num?;
+      final altitude = args['altitude'] as num?;
+      final speed = args['speed'] as num?;
+      final headingValue = args['heading'] as num?;
       final metrics = [
         ('Akurasi', accuracy == null ? '--' : '±${accuracy.toStringAsFixed(0)} m'),
         ('Ketinggian', altitude == null ? '--' : '${altitude.toStringAsFixed(0)} m'),
         ('Kecepatan', speed == null ? '--' : '${(speed * 3.6).toStringAsFixed(0)} km/h'),
-        ('Arah', heading == null ? '--' : _headingLabel(heading)),
+        ('Arah', headingValue == null ? '--' : _headingLabel(headingValue.toDouble())),
       ];
       final columnWidth = (right - x) ~/ 4;
       for (var index = 0; index < metrics.length; index++) {
         final columnX = x + (columnWidth * index);
-        img.drawString(
-          photo,
-          metrics[index].$1,
-          font: img.arial24,
-          x: columnX,
-          y: y,
-          color: white,
-        );
-        img.drawString(
-          photo,
-          metrics[index].$2,
-          font: img.arial24,
-          x: columnX,
-          y: y + metricLabelLine,
-          color: lime,
-        );
+        img.drawString(photo, metrics[index].$1, font: img.arial24,
+            x: columnX, y: y, color: white);
+        img.drawString(photo, metrics[index].$2, font: img.arial24,
+            x: columnX, y: y + metricLabelLine, color: lime);
       }
+    }
+
+    if (showAccuracyOnly) {
+      final accuracy = args['accuracy'] as num?;
+      final value = accuracy == null ? 'Akurasi --' : 'Akurasi ±${accuracy.toStringAsFixed(0)} m';
+      img.drawString(photo, value, font: img.arial24, x: x, y: y + (3 * scale).round(), color: white);
     }
   }
 
@@ -167,7 +170,7 @@ img.Image _cropRatio(img.Image source, double targetRatio) {
 }
 
 List<String> _wrap(String value, int maxChars) {
-  final words = value.split(RegExp(r'\s+'));
+  final words = value.split(RegExp(r'\\s+'));
   final lines = <String>[];
   var current = '';
   for (final word in words) {
