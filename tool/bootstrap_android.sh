@@ -37,7 +37,7 @@ if kts.exists():
 else:
     gradle = Path("android/app/build.gradle")
     source = gradle.read_text()
-    pattern = r'(buildTypes\\s*\\{\\s*release\\s*\\{)'
+    pattern = r'(buildTypes\s*\{\s*release\s*\{)'
     replacement = r'\1\n            minifyEnabled true\n            shrinkResources true\n            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")'
     updated, count = re.subn(pattern, replacement, source, count=1)
     if count != 1:
