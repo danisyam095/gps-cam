@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 
 class AppHeader extends StatelessWidget {
-  const AppHeader({super.key, this.title = 'GPS Cam', this.subtitle, this.trailing});
+  const AppHeader({super.key, this.title = 'GPS Cam', this.subtitle, this.trailing, this.compact = false});
 
   final String title;
   final String? subtitle;
   final Widget? trailing;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+      padding: EdgeInsets.fromLTRB(18, compact ? 8 : 12, 18, compact ? 0 : 12),
       child: Row(
         children: [
           Container(
