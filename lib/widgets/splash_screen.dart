@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import 'gps_cam_logo.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, required this.onComplete});
@@ -53,16 +54,7 @@ class _SplashScreenState extends State<SplashScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 112,
-                    height: 112,
-                    decoration: BoxDecoration(
-                      color: GpsCamColors.lime,
-                      borderRadius: BorderRadius.circular(36),
-                    ),
-                    child: const Icon(Icons.camera_alt_rounded,
-                        color: GpsCamColors.background, size: 64),
-                  ),
+                  const GpsCamLogo(width: 112),
                   const SizedBox(height: 22),
                   RichText(
                     text: const TextSpan(
