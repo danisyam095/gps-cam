@@ -21,6 +21,7 @@ class AppPreferences {
   int get jpegQuality => prefs.getInt('jpegQuality') ?? 92;
   int get minAccuracy => prefs.getInt('minAccuracy') ?? 20;
   String get defaultRatio => prefs.getString('defaultRatio') ?? 'Asli';
+  String get overlayTemplate => prefs.getString('overlayTemplate') ?? 'Standar';
 
   Future<void> setBool(String key, bool value) => prefs.setBool(key, value);
   Future<void> setInt(String key, int value) => prefs.setInt(key, value);
