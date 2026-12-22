@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,6 +16,30 @@ class PhotoDetailScreen extends StatefulWidget {
 }
 
 class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
+  String _deviceName = 'Perangkat tidak diketahui';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDeviceName();
+  }
+
+  Future<void> _loadDeviceName() async {
+    try {
+      final plugin = DeviceInfoPlugin();
+      var name = 'Perangkat tidak diketahui';
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        final info = await plugin.androidInfo;
+        name = '${info.manufacturer} ${info.model}'.trim();
+      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+        final info = await plugin.iosInfo;
+        name = '${info.name} (${info.utsname.machine})';
+      }
+      if (mounted) setState(() => _deviceName = name);
+    } catch (_) {
+      // Keep a neutral fallback if the platform does not expose device details.
+    }
+  }
   PhotoRecord? get _photo {
     for (final item in PhotoRepository.instance.photos) {
       if (item.id == widget.photoId) return item;
@@ -238,6 +263,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
             _detailRow('Resolusi', '${photo.width} × ${photo.height}'),
             _detailRow('Ukuran', '${(photo.bytes / (1024 * 1024)).toStringAsFixed(2)} MB'),
             _detailRow('Format', 'JPEG'),
+            _detailRow('Perangkat', _deviceName),
           ],
         ),
       );
