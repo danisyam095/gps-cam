@@ -18,6 +18,7 @@ class MapsScreen extends StatefulWidget {
 
 class _MapsScreenState extends State<MapsScreen> {
   MapController? _controller;
+  bool _darkMap = false;
   PhotoRecord? _selected;
   String _query = '';
 
@@ -46,12 +47,6 @@ class _MapsScreenState extends State<MapsScreen> {
     super.initState();
     final photos = _photos;
     if (photos.isNotEmpty) _selected = photos.first;
-  }
-
-  void _showMapStyleInfo() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Peta menggunakan gaya jalan MapLibre.')),
-    );
   }
 
   String _formatTime(DateTime d) =>
@@ -134,7 +129,7 @@ class _MapsScreenState extends State<MapsScreen> {
               Positioned.fill(
                 child: MapLibreMap(
                   options: MapOptions(
-                    style: MapStyle.url(_mapStyleUrl),
+                    style: MapStyle.url(_darkMap ? 'https://tiles.openfreemap.org/styles/dark' : _mapStyleUrl),
                     initCamera: CameraUpdate.position(
                       center: selected == null
                           ? const Geographic(lon: 106.8, lat: -6.2)
@@ -187,8 +182,8 @@ class _MapsScreenState extends State<MapsScreen> {
                     ),
                     const SizedBox(width: 8),
                     _MapButton(
-                      icon: Icons.layers_outlined,
-                      onTap: () => _showMapStyleInfo(),
+                      icon: _darkMap ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                      onTap: () => setState(() => _darkMap = !_darkMap),
                     ),
                   ],
                 ),
