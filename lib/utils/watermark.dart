@@ -20,7 +20,7 @@ Uint8List renderGpsWatermark(Map<String, dynamic> args) {
   if (enabled) {
     final width = photo.width;
     final height = photo.height;
-    final pad = (width * 0.025).round().clamp(18, 140);
+    final pad = (width * 0.025).round().clamp(18, 140).toInt();
     const headerLine = 58;
     const coordinateLine = 58;
     const addressLine = 34;
@@ -30,7 +30,7 @@ Uint8List renderGpsWatermark(Map<String, dynamic> args) {
     final address = (args['address'] as String?)?.trim().isNotEmpty == true
         ? (args['address'] as String).trim()
         : 'Alamat tidak tersedia';
-    final maxChars = ((width - (pad * 4)) / 14).floor().clamp(28, 220);
+    final maxChars = ((width - (pad * 4)) / 14).floor().clamp(28, 220).toInt();
     final addressLines = _wrap(address, maxChars);
     final panelHeight = pad * 2 +
         headerLine +
@@ -41,7 +41,7 @@ Uint8List renderGpsWatermark(Map<String, dynamic> args) {
         20 +
         metricLabelLine +
         metricValueLine;
-    final top = (height - panelHeight - pad).clamp(0, height - 1);
+    final top = (height - panelHeight - pad).clamp(0, height - 1).toInt();
     final panelBottom = height - pad;
 
     img.fillRect(
@@ -76,7 +76,7 @@ Uint8List renderGpsWatermark(Map<String, dynamic> args) {
       photo,
       stamp,
       font: img.arial24,
-      x: (right - stampWidth).clamp(x + 100, right - 2),
+      x: (right - stampWidth).clamp(x + 100, right - 2).toInt(),
       y: y + 12,
       color: white,
     );
