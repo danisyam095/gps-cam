@@ -603,13 +603,21 @@ class _LocationOverlay extends StatelessWidget {
               _Metric(label: 'Akurasi', value: '±${snapshot.accuracy.toStringAsFixed(0)} m'),
               _Metric(label: 'Ketinggian', value: '${snapshot.altitude.toStringAsFixed(0)} m'),
               _Metric(label: 'Kecepatan', value: '${(snapshot.speed * 3.6).toStringAsFixed(0)} km/h'),
-              _Metric(label: 'Arah', value: '${snapshot.heading.toStringAsFixed(0)}°'),
+              _Metric(label: 'Arah', value: _directionLabel(snapshot.heading)),
             ],
           ),
         ],
       ),
     );
   }
+}
+
+
+String _directionLabel(double heading) {
+  final normalized = (heading % 360 + 360) % 360;
+  const directions = ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'];
+  final index = ((normalized + 22.5) / 45).floor() % 8;
+  return '${normalized.toStringAsFixed(0)}° (${directions[index]})';
 }
 
 class _Metric extends StatelessWidget {
