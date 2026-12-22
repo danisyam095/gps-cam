@@ -38,7 +38,19 @@ jobs:
       - name: Test
         run: flutter test
       - name: Build Android debug APK
-        run: flutter build apk --debug --dart-define=MAPS_API_KEY_CONFIGURED=false
+        run: flutter build apk --debug
+      - name: Build optimized ARM64 release APK
+        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols
+      - name: Enforce 30 MB ARM64 APK budget
+        run: |
+          APK="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          SIZE=$(stat -c%s "$APK")
+          MAX=$((30 * 1024 * 1024))
+          echo "ARM64 APK size: $SIZE bytes"
+          if [ "$SIZE" -ge "$MAX" ]; then
+            echo "::error::ARM64 APK exceeds the 30 MiB budget."
+            exit 1
+          fi
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
