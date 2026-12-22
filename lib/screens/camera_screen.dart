@@ -587,11 +587,19 @@ class _LocationOverlay extends StatelessWidget {
   const _LocationOverlay({required this.snapshot, required this.template});
   final LocationSnapshot snapshot;
   final String template;
+
+  String _stamp(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '$day/$month/$year  $hour:$minute';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final date = DateTime.now();
-    final stamp = '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year} '
-        '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    final stamp = _stamp(DateTime.now());
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -601,18 +609,41 @@ class _LocationOverlay extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              const Icon(Icons.location_on, color: GpsCamColors.lime, size: 20),
+              const Icon(Icons.camera_alt_rounded, color: GpsCamColors.lime, size: 18),
+              const SizedBox(width: 7),
+              const Expanded(
+                child: Text(
+                  'GPS Cam',
+                  style: TextStyle(
+                    color: GpsCamColors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              Text('Foto: $stamp',
+                  style: const TextStyle(fontSize: 10, color: GpsCamColors.white)),
+            ],
+          ),
+          const Divider(height: 14, color: GpsCamColors.line),
+          Row(
+            children: [
+              const Icon(Icons.location_on, color: GpsCamColors.lime, size: 19),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   '${snapshot.latitude.toStringAsFixed(6)}, ${snapshot.longitude.toStringAsFixed(6)}',
-                  style: const TextStyle(color: GpsCamColors.lime, fontWeight: FontWeight.w800, fontSize: 12),
+                  style: const TextStyle(
+                    color: GpsCamColors.lime,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
                 ),
               ),
-              Text(stamp, style: const TextStyle(fontSize: 10, color: GpsCamColors.white)),
             ],
           ),
           const SizedBox(height: 6),
@@ -622,10 +653,15 @@ class _LocationOverlay extends StatelessWidget {
               const Icon(Icons.map_outlined, color: GpsCamColors.white, size: 18),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(snapshot.address,
-                    maxLines: 3,
-                    overflow: TextOverflow.visible,
-                    style: const TextStyle(color: GpsCamColors.white, fontSize: 11, height: 1.2)),
+                child: Text(
+                  snapshot.address,
+                  softWrap: true,
+                  style: const TextStyle(
+                    color: GpsCamColors.white,
+                    fontSize: 11,
+                    height: 1.2,
+                  ),
+                ),
               ),
             ],
           ),
@@ -645,7 +681,6 @@ class _LocationOverlay extends StatelessWidget {
     );
   }
 }
-
 
 String _directionLabel(double heading) {
   final normalized = (heading % 360 + 360) % 360;
