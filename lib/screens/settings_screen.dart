@@ -97,13 +97,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             labels: const {5: '±5 meter', 10: '±10 meter', 20: '±20 meter', 50: '±50 meter'},
             onChanged: (value) => _int('minAccuracy', value),
           ),
-          _switch(
-            icon: Icons.map_outlined,
-            title: 'Tampilkan di Maps',
-            subtitle: 'Tampilkan foto berkoordinat pada peta otomatis.',
-            value: prefs.showOnMap,
-            onChanged: (value) => _bool('showOnMap', value),
-          ),
         ]),
         _section('Penyimpanan & Data', [
           _settingTile(
