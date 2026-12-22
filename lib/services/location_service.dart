@@ -82,7 +82,7 @@ class LocationService {
       longitude: position.longitude,
       accuracy: position.accuracy,
       altitude: position.altitude,
-      speed: math.max(0, position.speed),
+      speed: math.max(0.0, position.speed),
       heading: _compassHeading ?? position.heading,
       address: address,
     );
