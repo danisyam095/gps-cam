@@ -16,10 +16,7 @@ class GpsBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: GpsCamColors.background,
-        border: Border(top: BorderSide(color: GpsCamColors.line, width: 0.6)),
-      ),
+      color: GpsCamColors.background,
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: SafeArea(
         top: false,
