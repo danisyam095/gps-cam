@@ -28,29 +28,85 @@ jobs:
         run: |
           flutter create --platforms=android --org com.danisyam095 --project-name gps_cam .
           bash tool/bootstrap_android.sh
+      - name: Validate release secrets
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in GOOGLE_MAPS_API_KEY ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository secret $name belum diatur."
+              exit 1
+            fi
+          done
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/build.gradle.kts")
+          if not path.exists():
+              raise SystemExit("android/app/build.gradle.kts tidak ditemukan; periksa template Flutter Android.")
+
+          source = path.read_text()
+          if "signingConfigs" not in source:
+              signing = '''
+              signingConfigs {
+                  create("release") {
+                      val properties = java.util.Properties()
+                      val propertiesFile = rootProject.file("key.properties")
+                      propertiesFile.inputStream().use { properties.load(it) }
+                      keyAlias = properties["keyAlias"] as String
+                      keyPassword = properties["keyPassword"] as String
+                      storePassword = properties["storePassword"] as String
+                      storeFile = file(properties["storeFile"] as String)
+                  }
+              }
+          '''
+              source = source.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
+
+          source = re.sub(
+              r'signingConfig = signingConfigs.getByName\("debug"\)',
+              'signingConfig = signingConfigs.getByName("release")',
+              source,
+          )
+          if 'signingConfig = signingConfigs.getByName("release")' not in source:
+              raise SystemExit("Konfigurasi signing release tidak berhasil diterapkan.")
+          path.write_text(source)
+          PY
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze and test
         run: |
           flutter analyze
           flutter test
-      - name: Build universal APK
-        env:
-          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
-        run: |
-          if [ -n "$GOOGLE_MAPS_API_KEY" ]; then
-            MAPS_CONFIGURED=true
-          else
-            MAPS_CONFIGURED=false
-            echo "::warning::GOOGLE_MAPS_API_KEY belum diatur. Peta tidak akan menampilkan Google Maps sampai key ditambahkan."
-          fi
-          flutter build apk --release --dart-define=MAPS_API_KEY_CONFIGURED=$MAPS_CONFIGURED
+      - name: Build signed universal APK
+        run: flutter build apk --release --dart-define=MAPS_API_KEY_CONFIGURED=true
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" build/app/outputs/flutter-apk/app-release.apk             --title "GPS Cam $GITHUB_REF_NAME"             --notes "GPS Cam Android APK. Source is distributed under the MIT License."
+          gh release create "$GITHUB_REF_NAME" \
+            build/app/outputs/flutter-apk/app-release.apk \
+            --title "GPS Cam $GITHUB_REF_NAME" \
+            --notes "GPS Cam Android APK. Source is distributed under the MIT License."
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
