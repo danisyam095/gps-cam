@@ -57,8 +57,44 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
 
   Future<void> _directions(PhotoRecord photo) async {
     if (!photo.hasLocation) return;
+    final mode = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: GpsCamColors.surface,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text('Petunjuk arah', style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text('Rute akan dibuka di Google Maps.'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.two_wheeler),
+              title: const Text('Sepeda motor'),
+              onTap: () => Navigator.pop(context, 'two-wheeler'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.directions_car_outlined),
+              title: const Text('Mobil'),
+              onTap: () => Navigator.pop(context, 'driving'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.directions_walk),
+              title: const Text('Jalan kaki'),
+              onTap: () => Navigator.pop(context, 'walking'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.directions_transit),
+              title: const Text('Transportasi umum'),
+              onTap: () => Navigator.pop(context, 'transit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mode == null) return;
     final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=${photo.latitude},${photo.longitude}&travelmode=driving',
+      'https://www.google.com/maps/dir/?api=1&destination=${photo.latitude},${photo.longitude}&travelmode=$mode&dir_action=navigate',
     );
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
