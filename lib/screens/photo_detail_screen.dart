@@ -1,14 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:maplibre/maplibre.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/photo_record.dart';
 import '../services/photo_repository.dart';
 import '../theme.dart';
 
-const _mapsConfigured = bool.fromEnvironment('MAPS_API_KEY_CONFIGURED', defaultValue: false);
+const _mapStyleUrl = 'https://tiles.openfreemap.org/styles/liberty';
 
 class PhotoDetailScreen extends StatefulWidget {
   const PhotoDetailScreen({super.key, required this.photoId});
@@ -247,49 +247,37 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
         ),
       );
 
-  Widget _mapPreview(PhotoRecord photo) {
-    if (!_mapsConfigured) {
-      return Container(
-        width: 126,
-        height: 116,
-        decoration: BoxDecoration(
-          color: const Color(0xFF102A20),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Icon(Icons.map_outlined, color: GpsCamColors.lime, size: 30),
-      );
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: 126,
-        height: 116,
-        child: GoogleMap(
-          initialCameraPosition: CameraPosition(
-            target: LatLng(photo.latitude!, photo.longitude!),
-            zoom: 15,
-          ),
-          markers: {
-            Marker(
-              markerId: MarkerId('photo-${photo.id}'),
-              position: LatLng(photo.latitude!, photo.longitude!),
+  Widget _mapPreview(PhotoRecord photo) => ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          width: 126,
+          height: 116,
+          child: MapLibreMap(
+            options: MapOptions(
+              style: MapStyle.url(_mapStyleUrl),
+              initCamera: CameraUpdate.position(
+                center: Geographic(lon: photo.longitude!, lat: photo.latitude!),
+                zoom: 15,
+              ),
+              maxPitch: 0,
+              movements: const MapMovements(rotate: false, pitch: false),
+              tiles: const TileLoading(prefetchZoomDelta: 0, lodZoomShift: -1, cache: false),
             ),
-          },
-          mapType: MapType.normal,
-          compassEnabled: false,
-          zoomControlsEnabled: false,
-          myLocationButtonEnabled: false,
-          myLocationEnabled: false,
-          scrollGesturesEnabled: false,
-          zoomGesturesEnabled: false,
-          tiltGesturesEnabled: false,
-          rotateGesturesEnabled: false,
-          mapToolbarEnabled: false,
+            layers: [
+              MarkerLayer(
+                points: [
+                  Feature<Point>(
+                    geometry: Point(Geographic(lon: photo.longitude!, lat: photo.latitude!)),
+                  ),
+                ],
+                icon: const MarkerIcon.iconData(Icons.location_on, color: GpsCamColors.lime),
+                iconAnchor: const .literal(IconAnchor.bottom),
+              ),
+            ],
+            children: const [SourceAttribution()],
+          ),
         ),
-      ),
-    );
-  }
+      );
 
   Widget _detailsCard(PhotoRecord photo) => Container(
         margin: const EdgeInsets.fromLTRB(14, 12, 14, 12),
