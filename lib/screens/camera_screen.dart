@@ -137,11 +137,12 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final controller = _camera;
-    if (controller == null || !controller.value.isInitialized) return;
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
-      controller.dispose();
+      final controller = _camera;
       _camera = null;
+      if (controller != null) {
+        unawaited(controller.dispose());
+      }
     } else if (state == AppLifecycleState.resumed) {
       _initializeCamera();
       _refreshLocation();
@@ -219,11 +220,21 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
 
   Future<void> _flipCamera() async {
     if (_cameras.length < 2 || _busy) return;
+    final currentDirection = _cameras[_cameraIndex].lensDirection;
+    final oppositeIndex = _cameras.indexWhere(
+      (camera) => camera.lensDirection != currentDirection,
+    );
+    if (oppositeIndex < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kamera depan/belakang lain tidak tersedia.')),
+      );
+      return;
+    }
     final old = _camera;
     setState(() {
       _busy = true;
       _camera = null;
-      _cameraIndex = (_cameraIndex + 1) % _cameras.length;
+      _cameraIndex = oppositeIndex;
     });
     await old?.dispose();
     await _initializeCamera();
