@@ -28,8 +28,8 @@ import re
 kts = Path("android/app/build.gradle.kts")
 if kts.exists():
     source = kts.read_text()
-    pattern = r'(buildTypes\\s*\\{\\s*release\\s*\\{)'
-    replacement = r'\\1\\n            isMinifyEnabled = true\\n            isShrinkResources = true\\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))'
+    pattern = r'(buildTypes\s*\{\s*release\s*\{)'
+    replacement = r'\1\n            isMinifyEnabled = true\n            isShrinkResources = true\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))'
     updated, count = re.subn(pattern, replacement, source, count=1)
     if count != 1:
         raise SystemExit("Tidak menemukan buildTypes.release pada Gradle Kotlin DSL.")
@@ -38,7 +38,7 @@ else:
     gradle = Path("android/app/build.gradle")
     source = gradle.read_text()
     pattern = r'(buildTypes\\s*\\{\\s*release\\s*\\{)'
-    replacement = r'\\1\\n            minifyEnabled true\\n            shrinkResources true\\n            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")'
+    replacement = r'\1\n            minifyEnabled true\n            shrinkResources true\n            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")'
     updated, count = re.subn(pattern, replacement, source, count=1)
     if count != 1:
         raise SystemExit("Tidak menemukan buildTypes.release pada Gradle Groovy.")
