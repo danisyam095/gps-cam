@@ -23,20 +23,17 @@ jobs:
           channel: stable
           cache: true
       - name: Prepare Android runner
-        env:
-          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: |
           flutter create --platforms=android --org com.danisyam095 --project-name gps_cam .
           bash tool/bootstrap_android.sh
       - name: Validate release secrets
         env:
-          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          for name in GOOGLE_MAPS_API_KEY ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             if [ -z "${!name}" ]; then
               echo "::error::Repository secret $name belum diatur."
               exit 1
@@ -97,19 +94,21 @@ jobs:
           flutter analyze
           flutter test
       - name: Build signed universal APK
-        run: flutter build apk --release --dart-define=MAPS_API_KEY_CONFIGURED=true
+        run: flutter build apk --release --split-per-abi
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            build/app/outputs/flutter-apk/app-release.apk \
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
+            build/app/outputs/flutter-apk/app-x86_64-release.apk \
             --title "GPS Cam $GITHUB_REF_NAME" \
             --notes "GPS Cam Android APK. Source is distributed under the MIT License."
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: gps-cam-android-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/*-release.apk
           if-no-files-found: error
