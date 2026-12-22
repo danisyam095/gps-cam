@@ -132,7 +132,12 @@ class _MapsScreenState extends State<MapsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.two_wheeler),
-              title: const Text('Sepeda motor / mobil'),
+              title: const Text('Sepeda motor'),
+              onTap: () => Navigator.pop(context, 'two-wheeler'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.directions_car_outlined),
+              title: const Text('Mobil'),
               onTap: () => Navigator.pop(context, 'driving'),
             ),
             ListTile(
@@ -152,7 +157,7 @@ class _MapsScreenState extends State<MapsScreen> {
     );
     if (mode == null) return;
     final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=${photo.latitude},${photo.longitude}&travelmode=$mode',
+      'https://www.google.com/maps/dir/?api=1&destination=${photo.latitude},${photo.longitude}&travelmode=$mode&dir_action=navigate',
     );
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
