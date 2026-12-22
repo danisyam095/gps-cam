@@ -1,14 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:maplibre/maplibre.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/photo_record.dart';
 import '../services/photo_repository.dart';
 import '../theme.dart';
-
-const _mapStyleUrl = 'https://tiles.openfreemap.org/styles/liberty';
 
 class PhotoDetailScreen extends StatefulWidget {
   const PhotoDetailScreen({super.key, required this.photoId});
@@ -237,45 +234,9 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
                     ],
                   ),
                 ),
-                if (photo.hasLocation) ...[
-                  const SizedBox(width: 10),
-                  _mapPreview(photo),
-                ],
               ],
             ),
           ],
-        ),
-      );
-
-  Widget _mapPreview(PhotoRecord photo) => ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          width: 126,
-          height: 116,
-          child: MapLibreMap(
-            options: MapOptions(
-              style: MapStyle.url(_mapStyleUrl),
-              initCamera: CameraUpdate.position(
-                center: Geographic(lon: photo.longitude!, lat: photo.latitude!),
-                zoom: 15,
-              ),
-              maxPitch: 0,
-              movements: const MapMovements(rotate: false, pitch: false),
-              tiles: const TileLoading(prefetchZoomDelta: 2, lodZoomShift: -1, cache: true),
-            ),
-            layers: [
-              MarkerLayer(
-                points: [
-                  Feature<Point>(
-                    geometry: Point(Geographic(lon: photo.longitude!, lat: photo.latitude!)),
-                  ),
-                ],
-                icon: const MarkerIcon.iconData(Icons.location_on, color: GpsCamColors.lime),
-                iconAnchor: const .literal(IconAnchor.bottom),
-              ),
-            ],
-            children: const [SourceAttribution()],
-          ),
         ),
       );
 
@@ -325,7 +286,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
         child: Row(
           children: [
             _Action(icon: Icons.copy, label: 'Salin Lokasi', onTap: () => _copyLocation(photo)),
-            _Action(icon: Icons.map_outlined, label: 'Lihat Peta', onTap: () => _directions(photo)),
+            _Action(icon: Icons.navigation_outlined, label: 'Navigasi', onTap: () => _directions(photo)),
             _Action(icon: Icons.delete_outline, label: 'Hapus', onTap: () => _delete(photo)),
           ],
         ),
