@@ -12,6 +12,7 @@ import '../services/location_service.dart';
 import '../services/photo_repository.dart';
 import '../theme.dart';
 import '../utils/watermark.dart';
+import 'photo_detail_screen.dart';
 import '../widgets/app_header.dart';
 
 class CameraScreen extends StatefulWidget {
@@ -483,22 +484,31 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          SizedBox(
-            width: 64,
-            height: 64,
-            child: _latest == null
-                ? DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: GpsCamColors.surface,
+          GestureDetector(
+            onTap: _latest == null
+                ? null
+                : () {
+                    Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => PhotoDetailScreen(photoId: _latest!.id),
+                    ));
+                  },
+            child: SizedBox(
+              width: 64,
+              height: 64,
+              child: _latest == null
+                  ? DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: GpsCamColors.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: GpsCamColors.line),
+                      ),
+                      child: const Icon(Icons.image_outlined, color: GpsCamColors.muted),
+                    )
+                  : ClipRRect(
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: GpsCamColors.line),
+                      child: Image.file(File(_latest!.path), fit: BoxFit.cover),
                     ),
-                    child: const Icon(Icons.image_outlined, color: GpsCamColors.muted),
-                  )
-                : ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.file(File(_latest!.path), fit: BoxFit.cover),
-                  ),
+            ),
           ),
           GestureDetector(
             onTap: _capture,
