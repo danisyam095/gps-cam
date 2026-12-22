@@ -39,6 +39,10 @@ class _GalleryScreenState extends State<GalleryScreen> {
   List<PhotoRecord> get _visible {
     var list = _photos;
     if (_filter == 'Favorit') list = list.where((photo) => photo.isFavorite).toList();
+    if (_filter.startsWith('Album:')) {
+      final albumAddress = _filter.substring('Album:'.length);
+      list = list.where((photo) => photo.address == albumAddress).toList();
+    }
     if (_filter == 'Lokasi') list = list.where((photo) => photo.hasLocation).toList();
     if (_filter == 'Hari Ini') {
       final now = DateTime.now();
@@ -80,6 +84,61 @@ class _GalleryScreenState extends State<GalleryScreen> {
         'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
         'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
       ][month - 1];
+
+
+  Future<void> _chooseAlbum() async {
+    final groups = <String, List<PhotoRecord>>{};
+    for (final photo in _photos.where((item) => item.address.trim().isNotEmpty)) {
+      groups.putIfAbsent(photo.address, () => []).add(photo);
+    }
+    if (groups.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Album lokasi akan tersedia setelah ada foto beralamat GPS.')),
+      );
+      return;
+    }
+    final entries = groups.entries.toList()
+      ..sort((a, b) => b.value.length.compareTo(a.value.length));
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: GpsCamColors.surface,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.65,
+          child: Column(
+            children: [
+              const ListTile(
+                title: Text('Album lokasi', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('Foto dikelompokkan menggunakan alamat saat pemotretan.'),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: entries.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final entry = entries[index];
+                    return ListTile(
+                      leading: const Icon(Icons.location_on_outlined, color: GpsCamColors.lime),
+                      title: Text(entry.key, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${entry.value.length} foto'),
+                      onTap: () => Navigator.pop(context, entry.key),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selected != null && mounted) {
+      setState(() {
+        _filter = 'Album:$selected';
+        _selected.clear();
+      });
+    }
+  }
 
   Future<void> _open(PhotoRecord photo) async {
     if (_selected.isNotEmpty) {
@@ -289,11 +348,20 @@ class _GalleryScreenState extends State<GalleryScreen> {
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, index) {
           final value = filters[index];
-          final active = _filter == value;
+          final active = value == 'Album' ? _filter.startsWith('Album:') : _filter == value;
           return ChoiceChip(
             label: Text(value),
             selected: active,
-            onSelected: (_) => setState(() => _filter = value == 'Album' ? 'Semua' : value),
+            onSelected: (_) {
+              if (value == 'Album') {
+                _chooseAlbum();
+              } else {
+                setState(() {
+                  _filter = value;
+                  _selected.clear();
+                });
+              }
+            },
             selectedColor: GpsCamColors.lime,
             backgroundColor: GpsCamColors.surface,
             labelStyle: TextStyle(
