@@ -392,7 +392,9 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _gpsTimer?.cancel();
-    _camera?.dispose();
+    final camera = _camera;
+    if (camera != null) unawaited(camera.dispose());
+    unawaited(LocationService.instance.dispose());
     super.dispose();
   }
 
