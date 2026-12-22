@@ -1,7 +1,6 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:maplibre/maplibre.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/photo_record.dart';
 import '../services/app_preferences.dart';
@@ -9,7 +8,7 @@ import '../services/photo_repository.dart';
 import '../theme.dart';
 import '../widgets/app_header.dart';
 
-const _mapsConfigured = bool.fromEnvironment('MAPS_API_KEY_CONFIGURED', defaultValue: false);
+const _mapStyleUrl = 'https://tiles.openfreemap.org/styles/liberty';
 
 class MapsScreen extends StatefulWidget {
   const MapsScreen({super.key});
@@ -18,11 +17,9 @@ class MapsScreen extends StatefulWidget {
 }
 
 class _MapsScreenState extends State<MapsScreen> {
-  GoogleMapController? _controller;
+  MapController? _controller;
   PhotoRecord? _selected;
   String _query = '';
-  bool _satellite = false;
-  final Map<String, BitmapDescriptor> _pinIcons = {};
 
   List<PhotoRecord> get _photos {
     if (!AppPreferences.instance.showOnMap) return [];
@@ -49,68 +46,12 @@ class _MapsScreenState extends State<MapsScreen> {
     super.initState();
     final photos = _photos;
     if (photos.isNotEmpty) _selected = photos.first;
-    _loadPhotoPins();
   }
 
-  Future<void> _loadPhotoPins() async {
-    final loaded = <String, BitmapDescriptor>{};
-    for (final photo in _photos) {
-      try {
-        loaded[photo.id] = await _createPhotoMarker(photo.path);
-      } catch (_) {
-        // Keep the standard lime marker if a thumbnail cannot be decoded.
-      }
-    }
-    if (mounted) setState(() => _pinIcons.addAll(loaded));
-  }
-
-  Future<BitmapDescriptor> _createPhotoMarker(String path) async {
-    final bytes = await File(path).readAsBytes();
-    final codec = await ui.instantiateImageCodec(bytes, targetWidth: 96, targetHeight: 96);
-    final frame = await codec.getNextFrame();
-    final source = frame.image;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    const markerSize = 104.0;
-    const photoRect = Rect.fromLTWH(10, 5, 84, 84);
-    final outer = Paint()..color = GpsCamColors.lime;
-    final shadow = Paint()
-      ..color = Colors.black.withValues(alpha: 0.22)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(photoRect.shift(const Offset(0, 3)), const Radius.circular(16)),
-      shadow,
+  void _showMapStyleInfo() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Peta menggunakan gaya jalan MapLibre.')),
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(photoRect, const Radius.circular(16)),
-      outer,
-    );
-    final imageRect = photoRect.deflate(4);
-    final clip = RRect.fromRectAndRadius(imageRect, const Radius.circular(12));
-    canvas.save();
-    canvas.clipRRect(clip);
-    canvas.drawImageRect(
-      source,
-      Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
-      imageRect,
-      Paint()..filterQuality = FilterQuality.medium,
-    );
-    canvas.restore();
-    final pointer = Path()
-      ..moveTo(42, 88)
-      ..lineTo(52, 103)
-      ..lineTo(62, 88)
-      ..close();
-    canvas.drawPath(pointer, outer);
-    final rendered = await recorder.endRecording().toImage(
-      markerSize.ceil(),
-      108,
-    );
-    final data = await rendered.toByteData(format: ui.ImageByteFormat.png);
-    codec.dispose();
-    source.dispose();
-    rendered.dispose();
-    return BitmapDescriptor.bytes(data!.buffer.asUint8List());
   }
 
   String _formatTime(DateTime d) =>
@@ -164,9 +105,9 @@ class _MapsScreenState extends State<MapsScreen> {
 
   Future<void> _focus(PhotoRecord photo) async {
     setState(() => _selected = photo);
-    await _controller?.animateCamera(CameraUpdate.newLatLngZoom(
-      LatLng(photo.latitude!, photo.longitude!),
-      17,
+    await _controller?.animateCamera(CameraUpdate.position(
+      center: Geographic(lon: photo.longitude!, lat: photo.latitude!),
+      zoom: 17,
     ));
   }
 
@@ -191,24 +132,40 @@ class _MapsScreenState extends State<MapsScreen> {
           child: Stack(
             children: [
               Positioned.fill(
-                child: _mapsConfigured
-                    ? GoogleMap(
-                        initialCameraPosition: CameraPosition(
-                          target: selected == null
-                              ? const LatLng(-6.2, 106.8)
-                              : LatLng(selected.latitude!, selected.longitude!),
-                          zoom: selected == null ? 11 : 16,
-                        ),
-                        onMapCreated: (controller) => _controller = controller,
-                        markers: _markers,
-                        mapType: _satellite ? MapType.satellite : MapType.normal,
-                        myLocationButtonEnabled: false,
-                        myLocationEnabled: false,
-                        zoomControlsEnabled: false,
-                        compassEnabled: true,
-                        mapToolbarEnabled: false,
-                      )
-                    : _mapKeyPlaceholder(),
+                child: MapLibreMap(
+                  options: MapOptions(
+                    style: MapStyle.url(_mapStyleUrl),
+                    initCamera: CameraUpdate.position(
+                      center: selected == null
+                          ? const Geographic(lon: 106.8, lat: -6.2)
+                          : Geographic(lon: selected.longitude!, lat: selected.latitude!),
+                      zoom: selected == null ? 11 : 16,
+                    ),
+                    maxPitch: 0,
+                    movements: const MapMovements(rotate: false, pitch: false),
+                    tiles: const TileLoading(prefetchZoomDelta: 0, lodZoomShift: -1, cache: false),
+                  ),
+                  onMapCreated: (controller) => _controller = controller,
+                  layers: [
+                    MarkerLayer(
+                      points: [
+                        for (final photo in photos)
+                          Feature<Point>(
+                            geometry: Point(Geographic(lon: photo.longitude!, lat: photo.latitude!)),
+                            properties: {'photoId': photo.id},
+                          ),
+                      ],
+                      icon: const MarkerIcon.iconData(Icons.location_on, color: GpsCamColors.lime),
+                      iconAnchor: const .literal(IconAnchor.bottom),
+                      onClick: (event) {
+                        if (event.index >= 0 && event.index < photos.length) {
+                          setState(() => _selected = photos[event.index]);
+                        }
+                      },
+                    ),
+                  ],
+                  children: const [SourceAttribution(), MapCompass()],
+                ),
               ),
               Positioned(
                 top: 12,
@@ -230,8 +187,8 @@ class _MapsScreenState extends State<MapsScreen> {
                     ),
                     const SizedBox(width: 8),
                     _MapButton(
-                      icon: _satellite ? Icons.map_outlined : Icons.layers_outlined,
-                      onTap: () => setState(() => _satellite = !_satellite),
+                      icon: Icons.layers_outlined,
+                      onTap: () => _showMapStyleInfo(),
                     ),
                   ],
                 ),
@@ -243,12 +200,12 @@ class _MapsScreenState extends State<MapsScreen> {
                   children: [
                     _MapButton(
                       icon: Icons.add,
-                      onTap: () => _controller?.animateCamera(CameraUpdate.zoomIn()),
+                      onTap: () => _controller?.animateCamera(CameraUpdate.position(zoom: (_controller?.camera?.zoom ?? 12) + 1)),
                     ),
                     const SizedBox(height: 8),
                     _MapButton(
                       icon: Icons.remove,
-                      onTap: () => _controller?.animateCamera(CameraUpdate.zoomOut()),
+                      onTap: () => _controller?.animateCamera(CameraUpdate.position(zoom: (_controller?.camera?.zoom ?? 12) - 1)),
                     ),
                     const SizedBox(height: 8),
                     _MapButton(
@@ -362,27 +319,7 @@ class _MapsScreenState extends State<MapsScreen> {
     );
   }
 
-  Widget _mapKeyPlaceholder() => Container(
-        color: const Color(0xFF102A20),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(28),
-        child: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.map_outlined, size: 58, color: GpsCamColors.lime),
-            SizedBox(height: 14),
-            Text('Google Maps belum dikonfigurasi',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-            SizedBox(height: 8),
-            Text(
-              'Tambahkan GOOGLE_MAPS_API_KEY di GitHub Actions atau isi strings.xml untuk menjalankan peta.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: GpsCamColors.muted),
-            ),
-          ],
-        ),
-      );
+
 }
 
 class _MapButton extends StatelessWidget {
