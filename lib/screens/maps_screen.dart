@@ -110,7 +110,7 @@ class _MapsScreenState extends State<MapsScreen> {
     codec.dispose();
     source.dispose();
     rendered.dispose();
-    return BitmapDescriptor.fromBytes(data!.buffer.asUint8List());
+    return BitmapDescriptor.bytes(data!.buffer.asUint8List());
   }
 
   String _formatTime(DateTime d) =>
@@ -288,7 +288,7 @@ class _MapsScreenState extends State<MapsScreen> {
                       )
                     : ListView.separated(
                         itemCount: photos.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 7),
+                        separatorBuilder: (_, _) => const SizedBox(height: 7),
                         itemBuilder: (context, index) {
                           final photo = photos[index];
                           final active = selected?.id == photo.id;
