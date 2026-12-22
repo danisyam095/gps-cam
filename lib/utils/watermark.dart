@@ -17,6 +17,7 @@ Uint8List renderGpsWatermark(Map<String, dynamic> args) {
 
   final enabled = args['enabled'] as bool? ?? true;
   final quality = args['quality'] as int? ?? 92;
+  final compact = (args['template'] as String? ?? 'Standar') == 'Ringkas';
   if (enabled) {
     final width = photo.width;
     final height = photo.height;
