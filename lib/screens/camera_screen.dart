@@ -610,84 +610,93 @@ class _LocationOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stamp = _stamp(DateTime.now());
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xE800180F),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: GpsCamColors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.camera_alt_rounded, color: GpsCamColors.lime, size: 18),
-              const SizedBox(width: 7),
-              const Expanded(
-                child: Text(
-                  'GPS Cam',
-                  style: TextStyle(
-                    color: GpsCamColors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-              Text('Foto: $stamp',
-                  style: const TextStyle(fontSize: 10, color: GpsCamColors.white)),
-            ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = (constraints.maxWidth / 360).clamp(0.85, 1.2);
+        return Container(
+          padding: EdgeInsets.all(8 * scale),
+          decoration: BoxDecoration(
+            color: const Color(0xDA00180F),
+            borderRadius: BorderRadius.circular(12 * scale),
+            border: Border.all(color: GpsCamColors.line, width: 0.7),
           ),
-          const Divider(height: 14, color: GpsCamColors.line),
-          Row(
-            children: [
-              const Icon(Icons.location_on, color: GpsCamColors.lime, size: 19),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  '${snapshot.latitude.toStringAsFixed(6)}, ${snapshot.longitude.toStringAsFixed(6)}',
-                  style: const TextStyle(
-                    color: GpsCamColors.lime,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.map_outlined, color: GpsCamColors.white, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  snapshot.address,
-                  softWrap: true,
-                  style: const TextStyle(
-                    color: GpsCamColors.white,
-                    fontSize: 11,
-                    height: 1.2,
+              Row(
+                children: [
+                  Icon(Icons.camera_alt_rounded, color: GpsCamColors.lime, size: 14 * scale),
+                  SizedBox(width: 5 * scale),
+                  Expanded(
+                    child: Text(
+                      'GPS Cam',
+                      style: TextStyle(
+                        color: GpsCamColors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 10 * scale,
+                      ),
+                    ),
                   ),
-                ),
+                  Text(
+                    'Foto: $stamp',
+                    style: TextStyle(fontSize: 8 * scale, color: GpsCamColors.white),
+                  ),
+                ],
               ),
+              SizedBox(height: 5 * scale),
+              Divider(height: 8 * scale, color: GpsCamColors.line),
+              Row(
+                children: [
+                  Icon(Icons.location_on, color: GpsCamColors.lime, size: 14 * scale),
+                  SizedBox(width: 5 * scale),
+                  Expanded(
+                    child: Text(
+                      '${snapshot.latitude.toStringAsFixed(6)}, ${snapshot.longitude.toStringAsFixed(6)}',
+                      style: TextStyle(
+                        color: GpsCamColors.lime,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 10 * scale,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 4 * scale),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.map_outlined, color: GpsCamColors.white, size: 13 * scale),
+                  SizedBox(width: 6 * scale),
+                  Expanded(
+                    child: Text(
+                      snapshot.address,
+                      softWrap: true,
+                      style: TextStyle(
+                        color: GpsCamColors.white,
+                        fontSize: 9 * scale,
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (template != 'Ringkas') ...[
+                SizedBox(height: 5 * scale),
+                Divider(height: 8 * scale, color: GpsCamColors.line),
+                Row(
+                  children: [
+                    _Metric(label: 'Akurasi', value: '±${snapshot.accuracy.toStringAsFixed(0)} m'),
+                    _Metric(label: 'Ketinggian', value: '${snapshot.altitude.toStringAsFixed(0)} m'),
+                    _Metric(label: 'Kecepatan', value: '${(snapshot.speed * 3.6).toStringAsFixed(0)} km/h'),
+                    _Metric(label: 'Arah', value: _directionLabel(snapshot.heading)),
+                  ],
+                ),
+              ],
             ],
           ),
-          if (template != 'Ringkas') ...[
-            const Divider(height: 15, color: GpsCamColors.line),
-            Row(
-              children: [
-                _Metric(label: 'Akurasi', value: '±${snapshot.accuracy.toStringAsFixed(0)} m'),
-                _Metric(label: 'Ketinggian', value: '${snapshot.altitude.toStringAsFixed(0)} m'),
-                _Metric(label: 'Kecepatan', value: '${(snapshot.speed * 3.6).toStringAsFixed(0)} km/h'),
-                _Metric(label: 'Arah', value: _directionLabel(snapshot.heading)),
-              ],
-            ),
-          ],
-        ],
-      ),
+        );
+      },
     );
   }
 }
