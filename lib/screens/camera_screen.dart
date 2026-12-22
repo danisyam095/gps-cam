@@ -296,6 +296,11 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       final time = _timeLabel(capturedAt);
       final prefs = AppPreferences.instance;
       final input = await rawFile.readAsBytes();
+      // The camera plugin writes a temporary capture file; the repository keeps
+      // the processed copy, so remove the temporary file to avoid storage leaks.
+      try {
+        await File(rawFile.path).delete();
+      } catch (_) {}
       final rendered = await compute(renderGpsWatermark, {
         'bytes': input,
         'ratio': _ratio,
