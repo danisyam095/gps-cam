@@ -343,7 +343,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         : 'GPS: ${_location!.accuracyLabel} (±${_location!.accuracy.toStringAsFixed(0)} m)';
     return Column(
       children: [
-        AppHeader(trailing: GpsStatusBadge(label: gpsLabel)),
+        AppHeader(trailing: GpsStatusBadge(label: gpsLabel), compact: true),
         Expanded(
           child: _cameraError != null
               ? _CameraError(message: _cameraError!, onRetry: _initializeCamera)
