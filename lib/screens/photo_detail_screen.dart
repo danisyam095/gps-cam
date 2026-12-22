@@ -1,11 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/photo_record.dart';
 import '../services/photo_repository.dart';
 import '../theme.dart';
+
+const _mapsConfigured = bool.fromEnvironment('MAPS_API_KEY_CONFIGURED', defaultValue: false);
 
 class PhotoDetailScreen extends StatefulWidget {
   const PhotoDetailScreen({super.key, required this.photoId});
@@ -187,8 +190,11 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
 
   Widget _locationCard(PhotoRecord photo) => Container(
         margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: GpsCamColors.surface, borderRadius: BorderRadius.circular(18)),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: GpsCamColors.surface,
+          borderRadius: BorderRadius.circular(18),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -196,27 +202,94 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
               children: [
                 Icon(Icons.location_on, color: GpsCamColors.lime),
                 SizedBox(width: 8),
-                Text('Lokasi Pengambilan',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                Text(
+                  'Lokasi Pengambilan',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              photo.hasLocation
-                  ? '${photo.latitude!.toStringAsFixed(6)}, ${photo.longitude!.toStringAsFixed(6)}'
-                  : 'GPS tidak tersedia saat foto diambil',
-              style: const TextStyle(color: GpsCamColors.lime, fontWeight: FontWeight.w700),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        photo.hasLocation
+                            ? '${photo.latitude!.toStringAsFixed(6)}, ${photo.longitude!.toStringAsFixed(6)}'
+                            : 'GPS tidak tersedia saat foto diambil',
+                        style: const TextStyle(
+                          color: GpsCamColors.lime,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(photo.address, style: const TextStyle(height: 1.35)),
+                      if (photo.accuracy != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Akurasi GPS: ±${photo.accuracy!.toStringAsFixed(0)} m',
+                          style: const TextStyle(color: GpsCamColors.lime),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (photo.hasLocation) ...[
+                  const SizedBox(width: 10),
+                  _mapPreview(photo),
+                ],
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(photo.address, style: const TextStyle(height: 1.35)),
-            if (photo.accuracy != null) ...[
-              const SizedBox(height: 8),
-              Text('Akurasi GPS: ±${photo.accuracy!.toStringAsFixed(0)} m',
-                  style: const TextStyle(color: GpsCamColors.lime)),
-            ],
           ],
         ),
       );
+
+  Widget _mapPreview(PhotoRecord photo) {
+    if (!_mapsConfigured) {
+      return Container(
+        width: 126,
+        height: 116,
+        decoration: BoxDecoration(
+          color: const Color(0xFF102A20),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Icon(Icons.map_outlined, color: GpsCamColors.lime, size: 30),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: 126,
+        height: 116,
+        child: GoogleMap(
+          initialCameraPosition: CameraPosition(
+            target: LatLng(photo.latitude!, photo.longitude!),
+            zoom: 15,
+          ),
+          markers: {
+            Marker(
+              markerId: MarkerId('photo-${photo.id}'),
+              position: LatLng(photo.latitude!, photo.longitude!),
+            ),
+          },
+          mapType: MapType.normal,
+          compassEnabled: false,
+          zoomControlsEnabled: false,
+          myLocationButtonEnabled: false,
+          myLocationEnabled: false,
+          scrollGesturesEnabled: false,
+          zoomGesturesEnabled: false,
+          tiltGesturesEnabled: false,
+          rotateGesturesEnabled: false,
+          mapToolbarEnabled: false,
+        ),
+      ),
+    );
+  }
 
   Widget _detailsCard(PhotoRecord photo) => Container(
         margin: const EdgeInsets.fromLTRB(14, 12, 14, 12),
