@@ -17,6 +17,7 @@ void main() {
       width: 4000,
       height: 3000,
       bytes: 1024,
+      device: 'Infinix NOTE Edge',
     );
 
     final decoded = PhotoRecord.fromJson(original.toJson());
@@ -25,6 +26,7 @@ void main() {
     expect(decoded.latitude, original.latitude);
     expect(decoded.longitude, original.longitude);
     expect(decoded.address, original.address);
+    expect(decoded.device, original.device);
     expect(decoded.capturedAt, original.capturedAt);
   });
 
