@@ -1,0 +1,31 @@
+name: gps_cam
+description: Simple GPS Camera with photo location metadata and Google Maps.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  camera: ^0.12.2
+  geolocator: ^14.2.0
+  geocoding: ^5.1.0
+  google_maps_flutter: ^2.20.1
+  gal: ^3.0.2
+  path_provider: ^2.1.7
+  shared_preferences: ^2.5.6
+  share_plus: ^13.3.1
+  url_launcher: ^6.3.3
+  image: ^4.5.4
+  sensors_plus: ^7.1.1
+  device_info_plus: ^13.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
