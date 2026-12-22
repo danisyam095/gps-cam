@@ -34,6 +34,7 @@ class LocationService {
   LocationService._();
   static final instance = LocationService._();
 
+  final Geocoding _geocoding = Geocoding();
   StreamSubscription<MagnetometerEvent>? _magnetometer;
   double? _compassHeading;
   double? _lastLat;
@@ -72,7 +73,7 @@ class LocationService {
         Geolocator.distanceBetween(_lastLat!, _lastLon!, position.latitude, position.longitude) > 60;
     if (reverseGeocode && moved) {
       try {
-        final marks = await placemarkFromCoordinates(
+        final marks = await _geocoding.placemarkFromCoordinates(
           position.latitude,
           position.longitude,
         ).timeout(const Duration(seconds: 8));
