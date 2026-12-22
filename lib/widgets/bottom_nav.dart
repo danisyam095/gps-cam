@@ -9,7 +9,7 @@ class GpsBottomNav extends StatelessWidget {
   static const _items = [
     (Icons.camera_alt_outlined, Icons.camera_alt_rounded, 'Camera'),
     (Icons.image_outlined, Icons.image_rounded, 'Galeri'),
-    (Icons.map_outlined, Icons.map_rounded, 'Maps'),
+    (Icons.layers_outlined, Icons.layers_rounded, 'Template'),
     (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
 
@@ -34,15 +34,13 @@ class GpsBottomNav extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(selected ? item.$2 : item.$1,
-                          color: selected ? GpsCamColors.lime : GpsCamColors.white,
-                          size: 27),
+                          color: selected ? GpsCamColors.lime : GpsCamColors.white, size: 27),
                       const SizedBox(height: 4),
-                      Text(item.$3,
-                          style: TextStyle(
-                            color: selected ? GpsCamColors.lime : GpsCamColors.white,
-                            fontSize: 12,
-                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                          )),
+                      Text(item.$3, style: TextStyle(
+                        color: selected ? GpsCamColors.lime : GpsCamColors.white,
+                        fontSize: 12,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      )),
                     ],
                   ),
                 ),
