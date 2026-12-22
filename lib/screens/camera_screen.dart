@@ -263,28 +263,6 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<bool> _confirmWithoutGps() async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('GPS belum tersedia'),
-            content: const Text(
-              'Foto tetap dapat diambil, tetapi koordinat dan alamat tidak akan tertanam. Lanjutkan tanpa data GPS?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Ambil foto'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
 
   Future<void> _capture() async {
     final controller = _camera;
