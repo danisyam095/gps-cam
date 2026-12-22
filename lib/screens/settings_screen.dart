@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import '../services/app_preferences.dart';
 import '../services/photo_repository.dart';
 import '../theme.dart';
@@ -79,15 +80,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             labels: const {'Standar': 'Standar', 'Ringkas': 'Ringkas'},
             onChanged: (value) => _string('overlayTemplate', value),
           ),
-          _switch(
-            icon: Icons.photo_library_outlined,
-            title: 'Simpan ke Galeri Perangkat',
-            subtitle: 'Simpan salinan foto ke galeri Android.',
-            value: prefs.saveToGallery,
-            onChanged: (value) => _bool('saveToGallery', value),
-          ),
         ]),
         _section('Lokasi & GPS', [
+          _settingTile(
+            icon: Icons.gps_fixed,
+            title: 'Sumber Lokasi',
+            trailing: const Text('GPS (Perangkat)'),
+            onTap: _openLocationSettings,
+          ),
           _dropdown(
             icon: Icons.gps_fixed,
             title: 'Akurasi Minimum',
@@ -109,15 +109,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _settingTile(
             icon: Icons.storage_outlined,
             title: 'Penyimpanan Foto',
-            subtitle: 'Penyimpanan internal aplikasi / GPS Cam',
-            trailing: const Text('Internal'),
+            subtitle: 'Pilih lokasi penyimpanan foto hasil capture.',
+            trailing: Text(prefs.saveToGallery ? 'Internal + Galeri' : 'Internal'), 
+            onTap: _choosePhotoStorage,
           ),
           _settingTile(
             icon: Icons.cloud_upload_outlined,
             title: 'Cadangkan Otomatis',
-            subtitle: 'Backup cloud belum diaktifkan pada versi ini.',
-            trailing: const Icon(Icons.lock_outline, color: GpsCamColors.muted),
-            onTap: () => _message('Sinkronisasi cloud belum tersedia pada versi ini.'),
+            subtitle: 'Perlu konfigurasi server penyimpanan.',
+            trailing: const Switch(value: false, onChanged: null),
+            onTap: () => _message('Cadangan cloud belum tersedia. Konfigurasi endpoint dan kredensial server diperlukan.'),
           ),
           _settingTile(
             icon: Icons.delete_outline,
@@ -270,6 +271,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       );
+
+
+  Future<void> _openLocationSettings() async {
+    final opened = await Geolocator.openLocationSettings();
+    if (!opened && mounted) {
+      _message('Pengaturan lokasi tidak dapat dibuka pada perangkat ini.');
+    }
+  }
+
+  Future<void> _choosePhotoStorage() async {
+    final selected = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: GpsCamColors.surface,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text('Penyimpanan Foto', style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text('Pilih tempat menyimpan hasil jepretan.'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.folder_outlined),
+              title: const Text('Internal / GPS Cam'),
+              subtitle: const Text('Foto disimpan di penyimpanan aplikasi.'),
+              trailing: !prefs.saveToGallery
+                  ? const Icon(Icons.check, color: GpsCamColors.lime)
+                  : null,
+              onTap: () => Navigator.pop(context, false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Internal + Galeri Perangkat'),
+              subtitle: const Text('Simpan juga salinan di galeri Android.'),
+              trailing: prefs.saveToGallery
+                  ? const Icon(Icons.check, color: GpsCamColors.lime)
+                  : null,
+              onTap: () => Navigator.pop(context, true),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selected != null) await _bool('saveToGallery', selected);
+  }
 
   Future<void> _clearData() async {
     final ok = await showDialog<bool>(
