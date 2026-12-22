@@ -619,15 +619,17 @@ class _LocationOverlay extends StatelessWidget {
               ),
             ],
           ),
-          const Divider(height: 15, color: GpsCamColors.line),
-          Row(
-            children: [
-              _Metric(label: 'Akurasi', value: '±${snapshot.accuracy.toStringAsFixed(0)} m'),
-              _Metric(label: 'Ketinggian', value: '${snapshot.altitude.toStringAsFixed(0)} m'),
-              _Metric(label: 'Kecepatan', value: '${(snapshot.speed * 3.6).toStringAsFixed(0)} km/h'),
-              _Metric(label: 'Arah', value: _directionLabel(snapshot.heading)),
-            ],
-          ),
+          if (template != 'Ringkas') ...[
+            const Divider(height: 15, color: GpsCamColors.line),
+            Row(
+              children: [
+                _Metric(label: 'Akurasi', value: '±${snapshot.accuracy.toStringAsFixed(0)} m'),
+                _Metric(label: 'Ketinggian', value: '${snapshot.altitude.toStringAsFixed(0)} m'),
+                _Metric(label: 'Kecepatan', value: '${(snapshot.speed * 3.6).toStringAsFixed(0)} km/h'),
+                _Metric(label: 'Arah', value: _directionLabel(snapshot.heading)),
+              ],
+            ),
+          ],
         ],
       ),
     );
