@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -21,6 +22,7 @@ class _MapsScreenState extends State<MapsScreen> {
   PhotoRecord? _selected;
   String _query = '';
   bool _satellite = false;
+  final Map<String, BitmapDescriptor> _pinIcons = {};
 
   List<PhotoRecord> get _photos {
     if (!AppPreferences.instance.showOnMap) return [];
@@ -33,7 +35,8 @@ class _MapsScreenState extends State<MapsScreen> {
   Set<Marker> get _markers => _photos.map((photo) => Marker(
         markerId: MarkerId(photo.id),
         position: LatLng(photo.latitude!, photo.longitude!),
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+        icon: _pinIcons[photo.id] ??
+            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
         infoWindow: InfoWindow(
           title: _formatTime(photo.capturedAt),
           snippet: photo.address,
@@ -46,6 +49,68 @@ class _MapsScreenState extends State<MapsScreen> {
     super.initState();
     final photos = _photos;
     if (photos.isNotEmpty) _selected = photos.first;
+    _loadPhotoPins();
+  }
+
+  Future<void> _loadPhotoPins() async {
+    final loaded = <String, BitmapDescriptor>{};
+    for (final photo in _photos) {
+      try {
+        loaded[photo.id] = await _createPhotoMarker(photo.path);
+      } catch (_) {
+        // Keep the standard lime marker if a thumbnail cannot be decoded.
+      }
+    }
+    if (mounted) setState(() => _pinIcons.addAll(loaded));
+  }
+
+  Future<BitmapDescriptor> _createPhotoMarker(String path) async {
+    final bytes = await File(path).readAsBytes();
+    final codec = await ui.instantiateImageCodec(bytes, targetWidth: 96, targetHeight: 96);
+    final frame = await codec.getNextFrame();
+    final source = frame.image;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    const markerSize = 104.0;
+    const photoRect = Rect.fromLTWH(10, 5, 84, 84);
+    final outer = Paint()..color = GpsCamColors.lime;
+    final shadow = Paint()
+      ..color = Colors.black.withValues(alpha: 0.22)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(photoRect.shift(const Offset(0, 3)), const Radius.circular(16)),
+      shadow,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(photoRect, const Radius.circular(16)),
+      outer,
+    );
+    final imageRect = photoRect.deflate(4);
+    final clip = RRect.fromRectAndRadius(imageRect, const Radius.circular(12));
+    canvas.save();
+    canvas.clipRRect(clip);
+    canvas.drawImageRect(
+      source,
+      Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
+      imageRect,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    canvas.restore();
+    final pointer = Path()
+      ..moveTo(42, 88)
+      ..lineTo(52, 103)
+      ..lineTo(62, 88)
+      ..close();
+    canvas.drawPath(pointer, outer);
+    final rendered = await recorder.endRecording().toImage(
+      markerSize.ceil(),
+      108,
+    );
+    final data = await rendered.toByteData(format: ui.ImageByteFormat.png);
+    codec.dispose();
+    source.dispose();
+    rendered.dispose();
+    return BitmapDescriptor.fromBytes(data!.buffer.asUint8List());
   }
 
   String _formatTime(DateTime d) =>
@@ -53,9 +118,41 @@ class _MapsScreenState extends State<MapsScreen> {
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   Future<void> _directions(PhotoRecord photo) async {
-    final destination = '${photo.latitude},${photo.longitude}';
+    if (!photo.hasLocation) return;
+    final mode = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: GpsCamColors.surface,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text('Petunjuk arah', style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text('Pilih moda perjalanan di Google Maps.'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.two_wheeler),
+              title: const Text('Sepeda motor / mobil'),
+              onTap: () => Navigator.pop(context, 'driving'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.directions_walk),
+              title: const Text('Jalan kaki'),
+              onTap: () => Navigator.pop(context, 'walking'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.directions_transit),
+              title: const Text('Transportasi umum'),
+              onTap: () => Navigator.pop(context, 'transit'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (mode == null) return;
     final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=$destination&travelmode=driving',
+      'https://www.google.com/maps/dir/?api=1&destination=${photo.latitude},${photo.longitude}&travelmode=$mode',
     );
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
@@ -69,11 +166,19 @@ class _MapsScreenState extends State<MapsScreen> {
   }
 
   @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final photos = _photos;
     final selected = _selected != null && photos.any((item) => item.id == _selected!.id)
         ? _selected
         : (photos.isEmpty ? null : photos.first);
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final listHeight = (screenHeight * 0.34).clamp(210.0, 310.0);
     return Column(
       children: [
         AppHeader(title: 'Maps', subtitle: '${photos.length} foto berlokasi'),
@@ -150,34 +255,29 @@ class _MapsScreenState extends State<MapsScreen> {
                   ],
                 ),
               ),
-              if (selected != null)
-                Positioned(left: 12, right: 12, bottom: 12, child: _selectedPhotoCard(selected)),
             ],
           ),
         ),
         Container(
-          height: 176,
-          padding: const EdgeInsets.only(top: 10),
+          height: listHeight,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
           decoration: const BoxDecoration(
             color: GpsCamColors.background,
             border: Border(top: BorderSide(color: GpsCamColors.line)),
           ),
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    const Icon(Icons.photo_library_outlined, color: GpsCamColors.lime),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text('Foto di Peta',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                    ),
-                    Text('Total: ${photos.length} foto',
-                        style: const TextStyle(color: GpsCamColors.muted, fontSize: 12)),
-                  ],
-                ),
+              Row(
+                children: [
+                  const Icon(Icons.photo_library_outlined, color: GpsCamColors.lime),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text('Foto di Peta',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  ),
+                  Text('Total: ${photos.length} foto',
+                      style: const TextStyle(color: GpsCamColors.muted, fontSize: 12)),
+                ],
               ),
               const SizedBox(height: 8),
               Expanded(
@@ -186,25 +286,23 @@ class _MapsScreenState extends State<MapsScreen> {
                         child: Text('Belum ada foto dengan koordinat GPS.',
                             style: TextStyle(color: GpsCamColors.muted, fontSize: 12)),
                       )
-                    : ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                    : ListView.separated(
                         itemCount: photos.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 7),
                         itemBuilder: (context, index) {
                           final photo = photos[index];
                           final active = selected?.id == photo.id;
-                          return GestureDetector(
+                          return InkWell(
                             onTap: () => _focus(photo),
+                            borderRadius: BorderRadius.circular(13),
                             child: Container(
-                              width: 230,
-                              margin: const EdgeInsets.only(right: 8, bottom: 8),
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
                                 color: GpsCamColors.surface,
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(13),
                                 border: Border.all(
                                   color: active ? GpsCamColors.lime : GpsCamColors.line,
-                                  width: active ? 1.5 : 1,
+                                  width: active ? 1.4 : 1,
                                 ),
                               ),
                               child: Row(
@@ -212,34 +310,38 @@ class _MapsScreenState extends State<MapsScreen> {
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(8),
                                     child: Image.file(File(photo.path),
-                                        width: 68, height: 68, fit: BoxFit.cover),
+                                        width: 66, height: 66, fit: BoxFit.cover),
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: 9),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
                                         Text(_formatTime(photo.capturedAt),
                                             style: const TextStyle(
-                                                fontSize: 10, color: GpsCamColors.lime)),
+                                                fontSize: 10,
+                                                color: GpsCamColors.lime,
+                                                fontWeight: FontWeight.w800)),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          '${photo.latitude!.toStringAsFixed(6)}, ${photo.longitude!.toStringAsFixed(6)}',
+                                          style: const TextStyle(fontSize: 10),
+                                        ),
                                         const SizedBox(height: 3),
                                         Text(photo.address,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(fontSize: 10)),
-                                        const SizedBox(height: 3),
-                                        GestureDetector(
-                                          onTap: () => _directions(photo),
-                                          child: const Text('Buka arah ↗',
-                                              style: TextStyle(
-                                                color: GpsCamColors.lime,
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 10,
-                                              )),
-                                        ),
+                                            style: const TextStyle(
+                                                fontSize: 10, color: GpsCamColors.muted)),
                                       ],
                                     ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  IconButton(
+                                    onPressed: () => _directions(photo),
+                                    icon: const Icon(Icons.directions_rounded,
+                                        color: GpsCamColors.lime),
+                                    tooltip: 'Arah ke lokasi foto',
                                   ),
                                 ],
                               ),
@@ -254,40 +356,6 @@ class _MapsScreenState extends State<MapsScreen> {
       ],
     );
   }
-
-  Widget _selectedPhotoCard(PhotoRecord photo) => Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: GpsCamColors.background.withValues(alpha: 0.94),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: GpsCamColors.line),
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.file(File(photo.path), width: 52, height: 52, fit: BoxFit.cover),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_formatTime(photo.capturedAt),
-                      style: const TextStyle(color: GpsCamColors.lime, fontWeight: FontWeight.w800)),
-                  Text(photo.address, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11)),
-                ],
-              ),
-            ),
-            IconButton(
-              onPressed: () => _directions(photo),
-              icon: const Icon(Icons.directions_rounded, color: GpsCamColors.lime),
-              tooltip: 'Arah ke lokasi foto',
-            ),
-          ],
-        ),
-      );
 
   Widget _mapKeyPlaceholder() => Container(
         color: const Color(0xFF102A20),
