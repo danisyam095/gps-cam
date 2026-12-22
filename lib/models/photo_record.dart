@@ -14,6 +14,7 @@ class PhotoRecord {
     this.latitude,
     this.longitude,
     this.isFavorite = false,
+    this.device = 'Perangkat tidak diketahui',
   });
 
   final String id;
@@ -30,6 +31,7 @@ class PhotoRecord {
   final int height;
   final int bytes;
   final bool isFavorite;
+  final String device;
 
   bool get hasLocation => latitude != null && longitude != null;
 
@@ -48,6 +50,7 @@ class PhotoRecord {
         height: height,
         bytes: bytes,
         isFavorite: isFavorite ?? this.isFavorite,
+        device: device,
       );
 
   Map<String, dynamic> toJson() => {
@@ -65,6 +68,7 @@ class PhotoRecord {
         'height': height,
         'bytes': bytes,
         'isFavorite': isFavorite,
+        'device': device,
       };
 
   factory PhotoRecord.fromJson(Map<String, dynamic> json) => PhotoRecord(
@@ -82,5 +86,6 @@ class PhotoRecord {
         height: (json['height'] as num?)?.toInt() ?? 0,
         bytes: (json['bytes'] as num?)?.toInt() ?? 0,
         isFavorite: (json['isFavorite'] as bool?) ?? false,
+        device: (json['device'] as String?) ?? 'Perangkat tidak diketahui',
       );
 }
