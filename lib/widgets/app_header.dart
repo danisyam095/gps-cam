@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import 'gps_cam_logo.dart';
 
 class AppHeader extends StatelessWidget {
   const AppHeader({super.key, this.title = 'GPS Cam', this.subtitle, this.trailing, this.compact = false});
@@ -15,16 +16,7 @@ class AppHeader extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(18, compact ? 8 : 12, 18, compact ? 0 : 12),
       child: Row(
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: const BoxDecoration(
-              color: GpsCamColors.lime,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.camera_alt_rounded,
-                color: GpsCamColors.background, size: 27),
-          ),
+          const GpsCamLogo(width: 42),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
