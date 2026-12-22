@@ -247,88 +247,68 @@ class _GalleryScreenState extends State<GalleryScreen> {
         Expanded(
           child: visible.isEmpty
               ? _empty()
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
-                  children: [
+              : CustomScrollView(
+                  cacheExtent: 480,
+                  slivers: [
                     for (final entry in groups.entries) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(entry.key,
-                                  style: const TextStyle(
-                                      color: GpsCamColors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800)),
-                            ),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                          child: Row(children: [
+                            Expanded(child: Text(entry.key, style: const TextStyle(
+                              color: GpsCamColors.white, fontSize: 17, fontWeight: FontWeight.w800))),
                             Text('${entry.value.length} foto',
-                                style: const TextStyle(color: GpsCamColors.muted, fontSize: 12)),
-                          ],
+                              style: const TextStyle(color: GpsCamColors.muted, fontSize: 12)),
+                          ]),
                         ),
                       ),
-                      GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: entry.value.length,
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 4,
-                          crossAxisSpacing: 5,
-                          mainAxisSpacing: 5,
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        sliver: SliverGrid(
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 4, crossAxisSpacing: 3, mainAxisSpacing: 3),
+                          delegate: SliverChildBuilderDelegate((context, index) {
+                            final photo = entry.value[index];
+                            final selected = _selected.contains(photo.id);
+                            final cacheWidth = (MediaQuery.sizeOf(context).width / 4 *
+                                MediaQuery.devicePixelRatioOf(context)).round();
+                            return RepaintBoundary(
+                              child: GestureDetector(
+                                onTap: () => _open(photo),
+                                onLongPress: () => setState(() => _selected.add(photo.id)),
+                                child: Stack(fit: StackFit.expand, children: [
+                                  Image.file(File(photo.path), fit: BoxFit.cover,
+                                    cacheWidth: cacheWidth, filterQuality: FilterQuality.low,
+                                    errorBuilder: (_, _, _) => const ColoredBox(
+                                      color: GpsCamColors.surface,
+                                      child: Icon(Icons.broken_image_outlined,
+                                        color: GpsCamColors.muted)),
+                                  ),
+                                  if (photo.isFavorite)
+                                    const Positioned(top: 4, right: 4,
+                                      child: Icon(Icons.favorite, color: GpsCamColors.lime, size: 16)),
+                                  if (selected)
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        color: GpsCamColors.lime.withValues(alpha: 0.28),
+                                        border: Border.all(color: GpsCamColors.lime, width: 2)),
+                                      child: const Align(alignment: Alignment.topRight,
+                                        child: Padding(padding: EdgeInsets.all(3),
+                                          child: Icon(Icons.check_circle, color: GpsCamColors.lime))),
+                                    ),
+                                  Positioned(left: 4, bottom: 4,
+                                    child: Text('${photo.capturedAt.hour.toString().padLeft(2, '0')}:${photo.capturedAt.minute.toString().padLeft(2, '0')}',
+                                      style: const TextStyle(color: Colors.white, fontSize: 9,
+                                        fontWeight: FontWeight.w700,
+                                        shadows: [Shadow(blurRadius: 4, color: Colors.black)]))),
+                                ]),
+                              ),
+                            );
+                          }, childCount: entry.value.length),
                         ),
-                        itemBuilder: (context, index) {
-                          final photo = entry.value[index];
-                          final selected = _selected.contains(photo.id);
-                          return GestureDetector(
-                            onTap: () => _open(photo),
-                            onLongPress: () => setState(() => _selected.add(photo.id)),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Image.file(File(photo.path), fit: BoxFit.cover),
-                                ),
-                                if (photo.isFavorite)
-                                  const Positioned(
-                                    top: 4,
-                                    right: 4,
-                                    child: Icon(Icons.favorite, color: GpsCamColors.lime, size: 16),
-                                  ),
-                                if (selected)
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      color: GpsCamColors.lime.withValues(alpha: 0.28),
-                                      border: Border.all(color: GpsCamColors.lime, width: 2),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: const Align(
-                                      alignment: Alignment.topRight,
-                                      child: Padding(
-                                        padding: EdgeInsets.all(3),
-                                        child: Icon(Icons.check_circle, color: GpsCamColors.lime),
-                                      ),
-                                    ),
-                                  ),
-                                Positioned(
-                                  left: 4,
-                                  bottom: 4,
-                                  child: Text(
-                                    '${photo.capturedAt.hour.toString().padLeft(2, '0')}:${photo.capturedAt.minute.toString().padLeft(2, '0')}',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w700,
-                                      shadows: [Shadow(blurRadius: 4, color: Colors.black)],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
                       ),
                     ],
+                    const SliverToBoxAdapter(child: SizedBox(height: 18)),
                   ],
                 ),
         ),
