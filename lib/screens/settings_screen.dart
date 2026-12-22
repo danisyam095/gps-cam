@@ -71,6 +71,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: prefs.overlayEnabled,
             onChanged: (value) => _bool('overlayEnabled', value),
           ),
+          _dropdown(
+            icon: Icons.layers_outlined,
+            title: 'Template Overlay',
+            value: prefs.overlayTemplate,
+            values: const ['Standar', 'Ringkas'],
+            labels: const {'Standar': 'Standar', 'Ringkas': 'Ringkas'},
+            onChanged: (value) => _string('overlayTemplate', value),
+          ),
           _switch(
             icon: Icons.photo_library_outlined,
             title: 'Simpan ke Galeri Perangkat',
