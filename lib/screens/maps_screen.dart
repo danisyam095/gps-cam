@@ -138,7 +138,7 @@ class _MapsScreenState extends State<MapsScreen> {
                     ),
                     maxPitch: 0,
                     movements: const MapMovements(rotate: false, pitch: false),
-                    tiles: const TileLoading(prefetchZoomDelta: 0, lodZoomShift: -1, cache: false),
+                    tiles: const TileLoading(prefetchZoomDelta: 2, lodZoomShift: -1, cache: true),
                   ),
                   onMapCreated: (controller) => _controller = controller,
                   layers: [
