@@ -2,10 +2,10 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
-Uint8List renderGpsWatermark(Map<String, dynamic> args) {
+Map<String, Object> renderGpsWatermark(Map<String, dynamic> args) {
   final input = Uint8List.fromList(args['bytes'] as List<int>);
   final decoded = img.decodeImage(input);
-  if (decoded == null) return input;
+  if (decoded == null) return {'bytes': input, 'width': 0, 'height': 0};
 
   var photo = decoded;
   final ratio = args['ratio'] as String? ?? 'Asli';
@@ -139,7 +139,11 @@ Uint8List renderGpsWatermark(Map<String, dynamic> args) {
     }
   }
 
-  return Uint8List.fromList(img.encodeJpg(photo, quality: quality));
+  return {
+    'bytes': Uint8List.fromList(img.encodeJpg(photo, quality: quality)),
+    'width': photo.width,
+    'height': photo.height,
+  };
 }
 
 String _headingLabel(double degrees) {
