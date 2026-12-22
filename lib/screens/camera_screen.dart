@@ -606,6 +606,10 @@ class _LocationOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stamp = _stamp(DateTime.now());
+    final minimal = template == 'Minimalis';
+    final coordinateFocus = template == 'Koordinat';
+    final report = template == 'Laporan';
+    final compact = template == 'Ringkas' || minimal || coordinateFocus;
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = (constraints.maxWidth / 360).clamp(0.85, 1.2);
@@ -614,80 +618,66 @@ class _LocationOverlay extends StatelessWidget {
           decoration: BoxDecoration(
             color: const Color(0xDA00180F),
             borderRadius: BorderRadius.circular(12 * scale),
-            border: Border.all(color: GpsCamColors.line, width: 0.7),
+            border: Border.all(
+              color: coordinateFocus ? GpsCamColors.lime : GpsCamColors.line,
+              width: coordinateFocus ? 1.2 : 0.7,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.camera_alt_rounded, color: GpsCamColors.lime, size: 14 * scale),
-                  SizedBox(width: 5 * scale),
-                  Expanded(
-                    child: Text(
-                      'GPS Cam',
-                      style: TextStyle(
-                        color: GpsCamColors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 10 * scale,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    'Foto: $stamp',
-                    style: TextStyle(fontSize: 8 * scale, color: GpsCamColors.white),
-                  ),
-                ],
-              ),
+              Row(children: [
+                Icon(Icons.camera_alt_rounded, color: GpsCamColors.lime, size: 14 * scale),
+                SizedBox(width: 5 * scale),
+                Expanded(child: Text(
+                  minimal ? 'GPS CAM · $stamp' : coordinateFocus
+                    ? 'KOORDINAT LOKASI' : report ? 'LAPORAN LOKASI' : 'GPS Cam',
+                  style: TextStyle(color: GpsCamColors.white,
+                    fontWeight: FontWeight.w800, fontSize: 10 * scale),
+                )),
+                if (!minimal && !coordinateFocus)
+                  Text(report ? 'DATA LAPANGAN · $stamp' : 'Foto: $stamp',
+                    style: TextStyle(fontSize: 8 * scale, color: GpsCamColors.white)),
+              ]),
               SizedBox(height: 5 * scale),
-              Divider(height: 8 * scale, color: GpsCamColors.line),
-              Row(
-                children: [
-                  Icon(Icons.location_on, color: GpsCamColors.lime, size: 14 * scale),
-                  SizedBox(width: 5 * scale),
-                  Expanded(
-                    child: Text(
-                      '${snapshot.latitude.toStringAsFixed(6)}, ${snapshot.longitude.toStringAsFixed(6)}',
-                      style: TextStyle(
-                        color: GpsCamColors.lime,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 10 * scale,
-                      ),
-                    ),
+              if (coordinateFocus)
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 5 * scale, vertical: 4 * scale),
+                  decoration: BoxDecoration(
+                    color: GpsCamColors.lime.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(5 * scale),
                   ),
-                ],
-              ),
-              SizedBox(height: 4 * scale),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                  child: _coordinateText(scale),
+                )
+              else
+                _coordinateText(scale),
+              if (!minimal) ...[
+                SizedBox(height: 4 * scale),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Icon(Icons.map_outlined, color: GpsCamColors.white, size: 13 * scale),
                   SizedBox(width: 6 * scale),
-                  Expanded(
-                    child: Text(
-                      snapshot.address,
-                      softWrap: true,
-                      style: TextStyle(
-                        color: GpsCamColors.white,
-                        fontSize: 9 * scale,
-                        height: 1.15,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (template != 'Ringkas') ...[
+                  Expanded(child: Text(snapshot.address,
+                    softWrap: true,
+                    style: TextStyle(color: GpsCamColors.white,
+                      fontSize: 9 * scale, height: 1.15))),
+                ]),
+              ],
+              if (coordinateFocus) ...[
+                SizedBox(height: 5 * scale),
+                Text('AKURASI ±${snapshot.accuracy.toStringAsFixed(0)} m',
+                  style: TextStyle(color: GpsCamColors.lime,
+                    fontWeight: FontWeight.w800, fontSize: 9 * scale)),
+              ],
+              if (!compact) ...[
                 SizedBox(height: 5 * scale),
                 Divider(height: 8 * scale, color: GpsCamColors.line),
-                Row(
-                  children: [
-                    _Metric(label: 'Akurasi', value: '±${snapshot.accuracy.toStringAsFixed(0)} m'),
-                    _Metric(label: 'Ketinggian', value: '${snapshot.altitude.toStringAsFixed(0)} m'),
-                    _Metric(label: 'Kecepatan', value: '${(snapshot.speed * 3.6).toStringAsFixed(0)} km/h'),
-                    _Metric(label: 'Arah', value: _directionLabel(snapshot.heading)),
-                  ],
-                ),
+                Row(children: [
+                  _Metric(label: 'Akurasi', value: '±${snapshot.accuracy.toStringAsFixed(0)} m'),
+                  _Metric(label: 'Ketinggian', value: '${snapshot.altitude.toStringAsFixed(0)} m'),
+                  _Metric(label: 'Kecepatan', value: '${(snapshot.speed * 3.6).toStringAsFixed(0)} km/h'),
+                  _Metric(label: 'Arah', value: _directionLabel(snapshot.heading)),
+                ]),
               ],
             ],
           ),
@@ -695,6 +685,18 @@ class _LocationOverlay extends StatelessWidget {
       },
     );
   }
+
+  Widget _coordinateText(double scale) => Row(children: [
+    Icon(Icons.location_on, color: GpsCamColors.lime, size: 14 * scale),
+    SizedBox(width: 5 * scale),
+    Expanded(child: Text(
+      '${snapshot.latitude.toStringAsFixed(6)}, ${snapshot.longitude.toStringAsFixed(6)}',
+      style: TextStyle(color: GpsCamColors.lime,
+        fontWeight: FontWeight.w800, fontSize: coordinateScale(scale)),
+    )),
+  ]);
+
+  double coordinateScale(double scale) => template == 'Koordinat' ? 11 * scale : 10 * scale;
 }
 
 String _directionLabel(double heading) {
