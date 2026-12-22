@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:camera/camera.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
@@ -277,6 +278,13 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
 
       final rawFile = await controller.takePicture();
       final capturedAt = DateTime.now();
+      var deviceName = 'Perangkat tidak diketahui';
+      try {
+        final deviceInfo = await DeviceInfoPlugin().androidInfo;
+        deviceName = '${deviceInfo.manufacturer} ${deviceInfo.model}'.trim();
+      } catch (_) {
+        // Device metadata is optional; photo capture must continue if unavailable.
+      }
       final id = capturedAt.microsecondsSinceEpoch.toString();
       final date = _dateLabel(capturedAt);
       final time = _timeLabel(capturedAt);
@@ -316,6 +324,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         width: decoded.width,
         height: decoded.height,
         bytes: await file.length(),
+        device: deviceName,
       );
       await PhotoRepository.instance.add(photo);
 
