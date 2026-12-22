@@ -36,11 +36,7 @@ Uint8List renderGpsWatermark(Map<String, dynamic> args) {
         headerLine +
         coordinateLine +
         (addressLines.length * addressLine) +
-        22 +
-        2 +
-        20 +
-        metricLabelLine +
-        metricValueLine;
+        (compact ? 0 : 22 + 2 + 20 + metricLabelLine + metricValueLine);
     final top = (height - panelHeight - pad).clamp(0, height - 1).toInt();
     final panelBottom = height - pad;
 
@@ -92,46 +88,48 @@ Uint8List renderGpsWatermark(Map<String, dynamic> args) {
       y += addressLine;
     }
 
-    y += 18;
-    img.fillRect(
-      photo,
-      x1: x,
-      y1: y,
-      x2: right,
-      y2: y + 2,
-      color: muted,
-    );
-    y += 20;
+    if (!compact) {
+      y += 18;
+      img.fillRect(
+        photo,
+        x1: x,
+        y1: y,
+        x2: right,
+        y2: y + 2,
+        color: muted,
+      );
+      y += 20;
 
-    final accuracy = args['accuracy'] as double?;
-    final altitude = args['altitude'] as double?;
-    final speed = args['speed'] as double?;
-    final heading = args['heading'] as double?;
-    final metrics = [
-      ('Akurasi', accuracy == null ? '--' : '±${accuracy.toStringAsFixed(1)} m'),
-      ('Ketinggian', altitude == null ? '--' : '${altitude.toStringAsFixed(0)} m'),
-      ('Kecepatan', speed == null ? '--' : '${(speed * 3.6).toStringAsFixed(0)} km/h'),
-      ('Arah', heading == null ? '--' : _headingLabel(heading)),
-    ];
-    final columnWidth = (right - x) ~/ 4;
-    for (var index = 0; index < metrics.length; index++) {
-      final columnX = x + (columnWidth * index);
-      img.drawString(
-        photo,
-        metrics[index].$1,
-        font: img.arial24,
-        x: columnX,
-        y: y,
-        color: white,
-      );
-      img.drawString(
-        photo,
-        metrics[index].$2,
-        font: img.arial48,
-        x: columnX,
-        y: y + metricLabelLine,
-        color: lime,
-      );
+      final accuracy = args['accuracy'] as double?;
+      final altitude = args['altitude'] as double?;
+      final speed = args['speed'] as double?;
+      final heading = args['heading'] as double?;
+      final metrics = [
+        ('Akurasi', accuracy == null ? '--' : '±${accuracy.toStringAsFixed(1)} m'),
+        ('Ketinggian', altitude == null ? '--' : '${altitude.toStringAsFixed(0)} m'),
+        ('Kecepatan', speed == null ? '--' : '${(speed * 3.6).toStringAsFixed(0)} km/h'),
+        ('Arah', heading == null ? '--' : _headingLabel(heading)),
+      ];
+      final columnWidth = (right - x) ~/ 4;
+      for (var index = 0; index < metrics.length; index++) {
+        final columnX = x + (columnWidth * index);
+        img.drawString(
+          photo,
+          metrics[index].$1,
+          font: img.arial24,
+          x: columnX,
+          y: y,
+          color: white,
+        );
+        img.drawString(
+          photo,
+          metrics[index].$2,
+          font: img.arial48,
+          x: columnX,
+          y: y + metricLabelLine,
+          color: lime,
+        );
+      }
     }
   }
 
