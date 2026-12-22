@@ -47,6 +47,17 @@ The script generates the standard Android runner files for the installed Flutter
 
 ## Build APK
 
+For a signed GitHub Release APK, create a persistent Android upload keystore and add these repository Actions secrets: `GOOGLE_MAPS_API_KEY`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Keep the keystore and passwords private; do not commit them.
+
+Generate a keystore once and back it up safely:
+
+```bash
+keytool -genkeypair -v -keystore gps-cam-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias gps-cam
+base64 -w 0 gps-cam-upload.jks
+```
+
+Store the base64 output as `ANDROID_KEYSTORE_BASE64`. Use the keystore password and alias you chose for the other secrets. Reuse this same keystore for every release so users can install future APK updates over the previous version.
+
 ```bash
 flutter pub get
 bash tool/bootstrap_android.sh
