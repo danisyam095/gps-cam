@@ -273,7 +273,17 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       if (_timerSeconds > 0) {
         await Future<void>.delayed(Duration(seconds: _timerSeconds));
       }
-      final snapshot = await LocationService.instance.current();
+      LocationSnapshot? snapshot;
+      try {
+        snapshot = await LocationService.instance.current();
+      } on TimeoutException {
+        // Keep capture available when the device cannot obtain a GPS fix in time.
+        snapshot = null;
+      } catch (_) {
+        // Location is optional for a photo; ask before capturing without GPS.
+        snapshot = null;
+      }
+      if (!mounted) return;
       if (snapshot == null && !await _confirmWithoutGps()) return;
       if (snapshot != null && snapshot.accuracy > AppPreferences.instance.minAccuracy) {
         if (mounted) {
