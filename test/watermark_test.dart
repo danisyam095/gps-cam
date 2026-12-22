@@ -11,13 +11,13 @@ void main() {
     return Uint8List.fromList(img.encodeJpg(image));
   }
 
-  test('watermark renders standard and compact templates', () {
+  test('all overlay templates render valid JPEG images', () {
     final base = <String, dynamic>{
       'bytes': samplePhoto(),
       'enabled': true,
       'quality': 90,
       'ratio': 'Asli',
-      'date': '22 Des 2026',
+      'date': '22/12/2026',
       'time': '10:00',
       'latitude': -6.2,
       'longitude': 106.8,
@@ -28,15 +28,28 @@ void main() {
       'heading': 90.0,
     };
 
-    final standard = renderGpsWatermark({...base, 'template': 'Standar'});
-    final compact = renderGpsWatermark({...base, 'template': 'Ringkas'});
+    for (final template in ['Standar', 'Ringkas', 'Koordinat', 'Laporan', 'Minimalis']) {
+      final result = renderGpsWatermark({...base, 'template': template});
+      final bytes = result['bytes'] as Uint8List;
+      expect(img.decodeImage(bytes), isNotNull, reason: '$template harus menghasilkan JPEG');
+      expect(bytes, isNotEmpty, reason: '$template tidak boleh kosong');
+      expect(result['width'], 1200);
+      expect(result['height'], 900);
+    }
+  });
 
-    final standardBytes = standard['bytes'] as Uint8List;
-    final compactBytes = compact['bytes'] as Uint8List;
-    expect(img.decodeImage(standardBytes), isNotNull);
-    expect(img.decodeImage(compactBytes), isNotNull);
-    expect(standardBytes, isNotEmpty);
-    expect(compactBytes, isNotEmpty);
+  test('watermark remains valid without location data', () {
+    final result = renderGpsWatermark({
+      'bytes': samplePhoto(),
+      'enabled': true,
+      'quality': 85,
+      'ratio': 'Asli',
+      'template': 'Koordinat',
+      'date': '22/12/2026',
+      'time': '10:00',
+      'address': 'Lokasi tidak tersedia',
+    });
+    expect(img.decodeImage(result['bytes'] as Uint8List), isNotNull);
   });
 
   test('watermark applies selected 4:3 crop', () {
@@ -48,7 +61,6 @@ void main() {
       'template': 'Standar',
     });
     final decoded = img.decodeImage(result['bytes'] as Uint8List);
-
     expect(decoded, isNotNull);
     expect(decoded!.width / decoded.height, closeTo(4 / 3, 0.01));
   });
