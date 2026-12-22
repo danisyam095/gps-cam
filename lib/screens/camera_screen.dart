@@ -5,7 +5,6 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
-import 'package:image/image.dart' as img;
 import '../models/photo_record.dart';
 import '../services/app_preferences.dart';
 import '../services/location_service.dart';
@@ -34,6 +33,9 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   LocationSnapshot? _location;
   PhotoRecord? _latest;
   Timer? _gpsTimer;
+  DateTime? _locationUpdatedAt;
+  bool _locationLoading = false;
+  String _deviceName = 'Perangkat tidak diketahui';
 
   @override
   void initState() {
@@ -45,6 +47,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     _refreshLocation();
     _gpsTimer = Timer.periodic(const Duration(seconds: 20), (_) => _refreshLocation());
     _loadLatest();
+    unawaited(_loadDeviceName());
   }
 
   Future<void> _loadLatest() async {
@@ -63,9 +66,8 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       CameraController? controller;
       CameraException? lastError;
       for (final preset in [
-        ResolutionPreset.max,
-        ResolutionPreset.veryHigh,
         ResolutionPreset.high,
+        ResolutionPreset.veryHigh,
         ResolutionPreset.medium,
       ]) {
         final candidate = CameraController(
@@ -127,12 +129,31 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     }
   }
 
+  Future<void> _loadDeviceName() async {
+    try {
+      final info = await DeviceInfoPlugin().androidInfo;
+      final name = '${info.manufacturer} ${info.model}'.trim();
+      if (mounted && name.isNotEmpty) setState(() => _deviceName = name);
+    } catch (_) {
+      // Device metadata is optional and never blocks capture.
+    }
+  }
+
   Future<void> _refreshLocation() async {
+    if (_locationLoading) return;
+    _locationLoading = true;
     try {
       final value = await LocationService.instance.current();
-      if (mounted) setState(() => _location = value);
+      if (mounted) {
+        setState(() {
+          _location = value;
+          _locationUpdatedAt = value == null ? null : DateTime.now();
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() => _location = null);
+      // Keep the last valid fix; a temporary GPS failure should not erase it.
+    } finally {
+      _locationLoading = false;
     }
   }
 
@@ -273,46 +294,31 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       if (_timerSeconds > 0) {
         await Future<void>.delayed(Duration(seconds: _timerSeconds));
       }
-      LocationSnapshot? snapshot;
-      try {
-        snapshot = await LocationService.instance.current();
-      } on TimeoutException {
-        // Keep capture available when the device cannot obtain a GPS fix in time.
-        snapshot = null;
-      } catch (_) {
-        // Location is optional for a photo; ask before capturing without GPS.
-        snapshot = null;
-      }
-      if (!mounted) return;
-      if (snapshot == null && !await _confirmWithoutGps()) return;
-      if (snapshot != null && snapshot.accuracy > AppPreferences.instance.minAccuracy) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Akurasi GPS ±${snapshot.accuracy.toStringAsFixed(0)} m melewati batas ±${AppPreferences.instance.minAccuracy} m. Tunggu sinyal lebih baik.',
-              ),
-            ),
-          );
-        }
-        return;
-      }
 
+      // Capture first: never make the shutter wait for GPS or reverse geocoding.
       final rawFile = await controller.takePicture();
       final capturedAt = DateTime.now();
-      var deviceName = 'Perangkat tidak diketahui';
-      try {
-        final deviceInfo = await DeviceInfoPlugin().androidInfo;
-        deviceName = '${deviceInfo.manufacturer} ${deviceInfo.model}'.trim();
-      } catch (_) {
-        // Device metadata is optional; photo capture must continue if unavailable.
+
+      var snapshot = _location;
+      final locationAge = _locationUpdatedAt == null
+          ? null
+          : capturedAt.difference(_locationUpdatedAt!);
+      if (snapshot == null || locationAge == null || locationAge > const Duration(seconds: 60)) {
+        try {
+          snapshot = await LocationService.instance
+              .current(reverseGeocode: false)
+              .timeout(const Duration(seconds: 2));
+        } catch (_) {
+          // Keep the photo even when a fresh GPS fix is unavailable.
+        }
       }
+
       final id = capturedAt.microsecondsSinceEpoch.toString();
       final date = _dateLabel(capturedAt);
       final time = _timeLabel(capturedAt);
       final prefs = AppPreferences.instance;
       final input = await rawFile.readAsBytes();
-      final bytes = await compute(renderGpsWatermark, {
+      final rendered = await compute(renderGpsWatermark, {
         'bytes': input,
         'ratio': _ratio,
         'enabled': prefs.overlayEnabled,
@@ -328,8 +334,13 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         'date': date,
         'time': time,
       });
-      final decoded = img.decodeImage(bytes);
-      if (decoded == null) throw StateError('Foto hasil kamera tidak dapat dibaca.');
+      final bytes = rendered['bytes']! as Uint8List;
+      final width = rendered['width']! as int;
+      final height = rendered['height']! as int;
+      if (width <= 0 || height <= 0) {
+        throw StateError('Foto hasil kamera tidak dapat diproses.');
+      }
+
       final path = await PhotoRepository.instance.newPhotoPath(id);
       final file = File(path);
       await file.writeAsBytes(bytes, flush: true);
@@ -344,18 +355,25 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         altitude: snapshot?.altitude,
         speed: snapshot?.speed,
         heading: snapshot?.heading,
-        width: decoded.width,
-        height: decoded.height,
-        bytes: await file.length(),
-        device: deviceName,
+        width: width,
+        height: height,
+        bytes: bytes.length,
+        device: _deviceName,
       );
       await PhotoRepository.instance.add(photo);
 
-      var message = 'Foto tersimpan di GPS Cam.';
+      var message = snapshot == null
+          ? 'Foto tersimpan. Data GPS belum tersedia.'
+          : 'Foto tersimpan di GPS Cam.';
+      if (snapshot != null && snapshot.accuracy > prefs.minAccuracy) {
+        message = 'Foto tersimpan, tetapi akurasi GPS ±${snapshot.accuracy.toStringAsFixed(0)} m.';
+      }
       if (prefs.saveToGallery) {
         try {
           await Gal.putImage(path, album: 'GPS Cam');
-          message = 'Foto tersimpan di GPS Cam dan galeri perangkat.';
+          message = snapshot == null
+              ? 'Foto tersimpan di GPS Cam dan galeri. Data GPS belum tersedia.'
+              : 'Foto tersimpan di GPS Cam dan galeri perangkat.';
         } on GalException catch (error) {
           message = 'Foto tersimpan di GPS Cam. Galeri perangkat: ${error.type.message}';
         } catch (_) {
