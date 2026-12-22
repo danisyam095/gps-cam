@@ -261,7 +261,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
               ),
               maxPitch: 0,
               movements: const MapMovements(rotate: false, pitch: false),
-              tiles: const TileLoading(prefetchZoomDelta: 0, lodZoomShift: -1, cache: false),
+              tiles: const TileLoading(prefetchZoomDelta: 2, lodZoomShift: -1, cache: true),
             ),
             layers: [
               MarkerLayer(
