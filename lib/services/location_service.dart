@@ -36,6 +36,9 @@ class LocationService {
 
   StreamSubscription<MagnetometerEvent>? _magnetometer;
   double? _compassHeading;
+  double? _lastLat;
+  double? _lastLon;
+  String? _lastAddress;
 
   void startCompass() {
     _magnetometer ??= magnetometerEventStream().listen((event) {
@@ -64,16 +67,23 @@ class LocationService {
       ),
     );
 
-    var address = 'Alamat belum tersedia';
-    if (reverseGeocode) {
+    var address = _lastAddress ?? 'Alamat belum tersedia';
+    final moved = _lastLat == null || _lastLon == null ||
+        Geolocator.distanceBetween(_lastLat!, _lastLon!, position.latitude, position.longitude) > 60;
+    if (reverseGeocode && moved) {
       try {
         final marks = await placemarkFromCoordinates(
           position.latitude,
           position.longitude,
         ).timeout(const Duration(seconds: 8));
-        if (marks.isNotEmpty) address = _formatAddress(marks.first);
+        if (marks.isNotEmpty) {
+          address = _formatAddress(marks.first);
+          _lastLat = position.latitude;
+          _lastLon = position.longitude;
+          _lastAddress = address;
+        }
       } catch (_) {
-        address = 'Alamat tidak dapat dimuat';
+        address = _lastAddress ?? 'Alamat tidak dapat dimuat';
       }
     }
 
