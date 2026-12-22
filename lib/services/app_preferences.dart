@@ -4,6 +4,14 @@ class AppPreferences {
   AppPreferences._();
   static final instance = AppPreferences._();
 
+  static const overlayTemplates = [
+    'Standar',
+    'Ringkas',
+    'Koordinat',
+    'Laporan',
+    'Minimalis',
+  ];
+
   SharedPreferences? _prefs;
   Future<void> initialize() async {
     _prefs ??= await SharedPreferences.getInstance();
@@ -16,12 +24,14 @@ class AppPreferences {
   }
 
   bool get overlayEnabled => prefs.getBool('overlayEnabled') ?? true;
-  bool get showOnMap => prefs.getBool('showOnMap') ?? true;
   bool get saveToGallery => prefs.getBool('saveToGallery') ?? true;
   int get jpegQuality => prefs.getInt('jpegQuality') ?? 92;
   int get minAccuracy => prefs.getInt('minAccuracy') ?? 20;
   String get defaultRatio => prefs.getString('defaultRatio') ?? 'Asli';
-  String get overlayTemplate => prefs.getString('overlayTemplate') ?? 'Standar';
+  String get overlayTemplate {
+    final value = prefs.getString('overlayTemplate') ?? 'Standar';
+    return overlayTemplates.contains(value) ? value : 'Standar';
+  }
 
   Future<void> setBool(String key, bool value) => prefs.setBool(key, value);
   Future<void> setInt(String key, int value) => prefs.setInt(key, value);
