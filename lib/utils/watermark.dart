@@ -20,63 +20,129 @@ Uint8List renderGpsWatermark(Map<String, dynamic> args) {
   if (enabled) {
     final width = photo.width;
     final height = photo.height;
-    final scale = (width / 1200).clamp(1.0, 4.0);
-    final pad = (width * 0.025).round();
-    final fontSize = (24 * scale).round();
-    final lineHeight = (fontSize * 1.28).round();
-    final address = (args['address'] as String?) ?? 'Alamat tidak tersedia';
-    final addressLines = _wrap(address, (width / (fontSize * 0.56)).floor().clamp(24, 90));
-    final panelHeight = (lineHeight * (5 + addressLines.length) + pad * 2).round();
-    final top = height - panelHeight - pad;
+    final pad = (width * 0.025).round().clamp(18, 140);
+    const headerLine = 58;
+    const coordinateLine = 58;
+    const addressLine = 34;
+    const metricLabelLine = 32;
+    const metricValueLine = 54;
+
+    final address = (args['address'] as String?)?.trim().isNotEmpty == true
+        ? (args['address'] as String).trim()
+        : 'Alamat tidak tersedia';
+    final maxChars = ((width - (pad * 4)) / 14).floor().clamp(28, 220);
+    final addressLines = _wrap(address, maxChars);
+    final panelHeight = pad * 2 +
+        headerLine +
+        coordinateLine +
+        (addressLines.length * addressLine) +
+        22 +
+        2 +
+        20 +
+        metricLabelLine +
+        metricValueLine;
+    final top = (height - panelHeight - pad).clamp(0, height - 1);
+    final panelBottom = height - pad;
 
     img.fillRect(
       photo,
       x1: pad,
       y1: top,
       x2: width - pad,
-      y2: height - pad,
-      color: img.ColorRgba8(0, 20, 12, 224),
+      y2: panelBottom,
+      color: img.ColorRgba8(0, 20, 12, 226),
     );
 
     final lime = img.ColorRgb8(183, 240, 0);
     final white = img.ColorRgb8(245, 247, 243);
+    final muted = img.ColorRgb8(183, 198, 188);
     final x = pad * 2;
+    final right = width - (pad * 2);
     var y = top + pad;
+
     final date = args['date'] as String? ?? '';
     final time = args['time'] as String? ?? '';
-    final lat = args['latitude'] as double?;
-    final lng = args['longitude'] as double?;
-    final coord = lat == null || lng == null
+    final latitude = args['latitude'] as double?;
+    final longitude = args['longitude'] as double?;
+    final coordinate = latitude == null || longitude == null
         ? 'GPS tidak tersedia'
-        : '${lat.toStringAsFixed(6)}, ${lng.toStringAsFixed(6)}';
+        : '${latitude.toStringAsFixed(6)}, ${longitude.toStringAsFixed(6)}';
 
-    img.drawString(photo, 'GPS Cam  •  Foto: $date $time',
+    img.drawString(photo, 'GPS Cam',
         font: img.arial48, x: x, y: y, color: white);
-    y += lineHeight;
-    img.drawString(photo, coord,
+    final stamp = 'Foto: $date  $time';
+    final stampWidth = stamp.length * 13;
+    img.drawString(
+      photo,
+      stamp,
+      font: img.arial24,
+      x: (right - stampWidth).clamp(x + 100, right - 2),
+      y: y + 12,
+      color: white,
+    );
+    y += headerLine;
+
+    img.drawString(photo, coordinate,
         font: img.arial48, x: x, y: y, color: lime);
-    y += lineHeight;
+    y += coordinateLine;
+
     for (final line in addressLines) {
       img.drawString(photo, line,
           font: img.arial24, x: x, y: y, color: white);
-      y += (lineHeight * 0.85).round();
+      y += addressLine;
     }
-    y += (lineHeight * 0.2).round();
+
+    y += 18;
+    img.fillRect(
+      photo,
+      x1: x,
+      y1: y,
+      x2: right,
+      y2: y + 2,
+      color: muted,
+    );
+    y += 20;
+
     final accuracy = args['accuracy'] as double?;
     final altitude = args['altitude'] as double?;
     final speed = args['speed'] as double?;
     final heading = args['heading'] as double?;
     final metrics = [
-      'Akurasi: ${accuracy == null ? '--' : '±${accuracy.toStringAsFixed(0)} m'}',
-      'Ketinggian: ${altitude == null ? '--' : '${altitude.toStringAsFixed(0)} m'}',
-      'Kecepatan: ${speed == null ? '--' : '${(speed * 3.6).toStringAsFixed(0)} km/h'}',
-      'Arah: ${heading == null ? '--' : '${heading.toStringAsFixed(0)}°'}',
+      ('Akurasi', accuracy == null ? '--' : '±${accuracy.toStringAsFixed(1)} m'),
+      ('Ketinggian', altitude == null ? '--' : '${altitude.toStringAsFixed(0)} m'),
+      ('Kecepatan', speed == null ? '--' : '${(speed * 3.6).toStringAsFixed(0)} km/h'),
+      ('Arah', heading == null ? '--' : _headingLabel(heading)),
     ];
-    img.drawString(photo, metrics.join('   •   '),
-        font: img.arial24, x: x, y: y, color: lime);
+    final columnWidth = (right - x) ~/ 4;
+    for (var index = 0; index < metrics.length; index++) {
+      final columnX = x + (columnWidth * index);
+      img.drawString(
+        photo,
+        metrics[index].$1,
+        font: img.arial24,
+        x: columnX,
+        y: y,
+        color: white,
+      );
+      img.drawString(
+        photo,
+        metrics[index].$2,
+        font: img.arial48,
+        x: columnX,
+        y: y + metricLabelLine,
+        color: lime,
+      );
+    }
   }
 
   return Uint8List.fromList(img.encodeJpg(photo, quality: quality));
+}
+
+String _headingLabel(double degrees) {
+  final normalized = (degrees % 360 + 360) % 360;
+  final directions = ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'];
+  final index = ((normalized + 22.5) / 45).floor() % 8;
+  return '${normalized.toStringAsFixed(0)}° (${directions[index]})';
 }
 
 img.Image _cropRatio(img.Image source, double targetRatio) {
