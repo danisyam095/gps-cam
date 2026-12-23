@@ -159,7 +159,7 @@ void _drawGpsPanel(img.Image photo, Map<String, dynamic> args) {
   if (!minimal && !coordinateFocus) {
     final stamp = 'Foto: ${args['date'] ?? ''}  ${args['time'] ?? ''}';
     final stampWidth = _measureText(labelFont, stamp);
-    final stampX = math.max(titleX + (92 * scale).round(), right - stampWidth);
+    final stampX = math.max(titleX + (92 * scale).round(), right - stampWidth).toInt();
     img.drawString(
       photo,
       stamp,
