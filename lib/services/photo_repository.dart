@@ -12,6 +12,7 @@ class PhotoRepository {
   List<PhotoRecord> _photos = [];
 
   List<PhotoRecord> get photos => List.unmodifiable(_photos);
+  Future<void> _persistQueue = Future<void>.value();
 
   Future<void> initialize() async {
     final root = await getApplicationDocumentsDirectory();
@@ -20,13 +21,19 @@ class PhotoRepository {
     _indexFile = File('${_directory!.path}/photos.json');
     if (await _indexFile!.exists()) {
       try {
-        final decoded = jsonDecode(await _indexFile!.readAsString()) as List<dynamic>;
-        _photos = decoded
+        final decoded =
+            jsonDecode(await _indexFile!.readAsString()) as List<dynamic>;
+        final candidates = decoded
             .whereType<Map<String, dynamic>>()
             .map(PhotoRecord.fromJson)
-            .where((photo) => File(photo.path).existsSync())
-            .toList()
-          ..sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
+            .toList(growable: false);
+        final existing = await Future.wait(
+          candidates.map((photo) => File(photo.path).exists()),
+        );
+        _photos = [
+          for (var i = 0; i < candidates.length; i++)
+            if (existing[i]) candidates[i],
+        ]..sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
       } catch (_) {
         _photos = [];
       }
@@ -35,7 +42,9 @@ class PhotoRepository {
 
   Future<String> newPhotoPath(String id) async {
     final directory = _directory;
-    if (directory == null) throw StateError('PhotoRepository belum diinisialisasi.');
+    if (directory == null) {
+      throw StateError('PhotoRepository belum diinisialisasi.');
+    }
     return '${directory.path}/GPS_$id.jpg';
   }
 
@@ -46,27 +55,44 @@ class PhotoRepository {
 
   Future<void> toggleFavorite(String id) async {
     _photos = _photos
-        .map((photo) => photo.id == id
-            ? photo.copyWith(isFavorite: !photo.isFavorite)
-            : photo)
+        .map(
+          (photo) => photo.id == id
+              ? photo.copyWith(isFavorite: !photo.isFavorite)
+              : photo,
+        )
         .toList();
     await _persist();
   }
 
   Future<void> delete(String id) async {
-    final photo = _photos.firstWhere((item) => item.id == id);
-    final file = File(photo.path);
-    if (await file.exists()) await file.delete();
+    final matches = _photos.where((item) => item.id == id);
+    if (matches.isEmpty) return;
+    await _deletePhotoFile(matches.first.path);
     _photos = _photos.where((item) => item.id != id).toList();
     await _persist();
+  }
+
+  Future<void> clear() async {
+    final paths = _photos.map((photo) => photo.path).toList(growable: false);
+    await Future.wait(paths.map(_deletePhotoFile));
+    _photos = [];
+    await _persist();
+  }
+
+  Future<void> _deletePhotoFile(String path) async {
+    final file = File(path);
+    if (await file.exists()) await file.delete();
   }
 
   Future<void> _persist() async {
     final file = _indexFile;
     if (file == null) throw StateError('PhotoRepository belum diinisialisasi.');
-    await file.writeAsString(
-      jsonEncode(_photos.map((photo) => photo.toJson()).toList()),
-      flush: true,
-    );
+    final snapshot = _photos
+        .map((photo) => photo.toJson())
+        .toList(growable: false);
+    _persistQueue = _persistQueue.then((_) async {
+      await file.writeAsString(jsonEncode(snapshot), flush: true);
+    });
+    await _persistQueue;
   }
 }

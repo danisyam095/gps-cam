@@ -18,10 +18,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await prefs.setBool(key, value);
     if (mounted) setState(() {});
   }
+
   Future<void> _int(String key, int value) async {
     await prefs.setInt(key, value);
     if (mounted) setState(() {});
   }
+
   Future<void> _string(String key, String value) async {
     await prefs.setString(key, value);
     if (mounted) setState(() {});
@@ -35,13 +37,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const AppHeader(),
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
-          child: Text('Settings',
-              style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+          child: Text(
+            'Settings',
+            style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
+          ),
         ),
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 0, 20, 18),
-          child: Text('Atur aplikasi, kamera, GPS, dan data sesuai kebutuhan.',
-              style: TextStyle(color: GpsCamColors.muted)),
+          child: Text(
+            'Atur aplikasi, kamera, GPS, dan data sesuai kebutuhan.',
+            style: TextStyle(color: GpsCamColors.muted),
+          ),
         ),
         _section('Kamera', [
           _dropdown(
@@ -53,7 +59,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               75: 'Hemat (75%)',
               85: 'Standar (85%)',
               92: 'Tinggi (92%)',
-              100: 'Maksimum (100%)'
+              100: 'Maksimum (100%)',
             },
             onChanged: (value) => _int('jpegQuality', value),
           ),
@@ -62,7 +68,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: 'Rasio Foto',
             value: prefs.defaultRatio,
             values: const ['Asli', '4:3', '16:9'],
-            labels: const {'Asli': 'Mengikuti kamera', '4:3': '4:3', '16:9': '16:9'},
+            labels: const {
+              'Asli': 'Mengikuti kamera',
+              '4:3': '4:3',
+              '16:9': '16:9',
+            },
             onChanged: (value) => _string('defaultRatio', value),
           ),
           _switch(
@@ -72,14 +82,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: prefs.overlayEnabled,
             onChanged: (value) => _bool('overlayEnabled', value),
           ),
-          _dropdown(
-            icon: Icons.layers_outlined,
-            title: 'Template Overlay',
-            value: prefs.overlayTemplate,
-            values: const ['Standar', 'Ringkas'],
-            labels: const {'Standar': 'Standar', 'Ringkas': 'Ringkas'},
-            onChanged: (value) => _string('overlayTemplate', value),
-          ),
         ]),
         _section('Lokasi & GPS', [
           _settingTile(
@@ -87,15 +89,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: 'Sumber Lokasi',
             trailing: const Text('GPS (Perangkat)'),
             onTap: _openLocationSettings,
-          ),
-          _dropdown(
-            icon: Icons.gps_fixed,
-            title: 'Akurasi Minimum',
-            subtitle: 'Foto ditolak jika akurasi lebih buruk dari nilai ini.',
-            value: prefs.minAccuracy,
-            values: const [5, 10, 20, 50],
-            labels: const {5: '±5 meter', 10: '±10 meter', 20: '±20 meter', 50: '±50 meter'},
-            onChanged: (value) => _int('minAccuracy', value),
           ),
           _switch(
             icon: Icons.map_outlined,
@@ -110,7 +103,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.storage_outlined,
             title: 'Penyimpanan Foto',
             subtitle: 'Pilih lokasi penyimpanan foto hasil capture.',
-            trailing: Text(prefs.saveToGallery ? 'Internal + Galeri' : 'Internal'), 
+            trailing: Text(
+              prefs.saveToGallery ? 'Internal + Galeri' : 'Internal',
+            ),
             onTap: _choosePhotoStorage,
           ),
           _settingTile(
@@ -118,7 +113,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: 'Cadangkan Otomatis',
             subtitle: 'Perlu konfigurasi server penyimpanan.',
             trailing: const Switch(value: false, onChanged: null),
-            onTap: () => _message('Cadangan cloud belum tersedia. Konfigurasi endpoint dan kredensial server diperlukan.'),
+            onTap: () => _message(
+              'Cadangan cloud belum tersedia. Konfigurasi endpoint dan kredensial server diperlukan.',
+            ),
           ),
           _settingTile(
             icon: Icons.delete_outline,
@@ -157,29 +154,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _section(String title, List<Widget> children) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-              child: Text(title,
-                  style: const TextStyle(
-                      color: GpsCamColors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800)),
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+          child: Text(
+            title,
+            style: const TextStyle(
+              color: GpsCamColors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
             ),
-            Container(
-              decoration: BoxDecoration(
-                color: GpsCamColors.surface,
-                borderRadius: BorderRadius.circular(17),
-                border: Border.all(color: GpsCamColors.line),
-              ),
-              child: Column(children: children),
-            ),
-          ],
+          ),
         ),
-      );
+        Container(
+          decoration: BoxDecoration(
+            color: GpsCamColors.surface,
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(color: GpsCamColors.line),
+          ),
+          child: Column(children: children),
+        ),
+      ],
+    ),
+  );
 
   Widget _switch({
     required IconData icon,
@@ -188,11 +188,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required bool value,
     required ValueChanged<bool> onChanged,
   }) => _row(
-        icon: icon,
-        title: title,
-        subtitle: subtitle,
-        trailing: Switch(value: value, onChanged: onChanged),
-      );
+    icon: icon,
+    title: title,
+    subtitle: subtitle,
+    trailing: Switch(value: value, onChanged: onChanged),
+  );
 
   Widget _dropdown<T>({
     required IconData icon,
@@ -203,25 +203,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required Map<T, String> labels,
     required ValueChanged<T> onChanged,
   }) => _row(
-        icon: icon,
-        title: title,
-        subtitle: subtitle,
-        trailing: DropdownButton<T>(
-          value: value,
-          underline: const SizedBox.shrink(),
-          dropdownColor: GpsCamColors.surfaceRaised,
-          items: values
-              .map((item) => DropdownMenuItem<T>(
-                    value: item,
-                    child: Text(labels[item] ?? item.toString(),
-                        style: const TextStyle(fontSize: 11)),
-                  ))
-              .toList(),
-          onChanged: (next) {
-            if (next != null) onChanged(next);
-          },
-        ),
-      );
+    icon: icon,
+    title: title,
+    subtitle: subtitle,
+    trailing: DropdownButton<T>(
+      value: value,
+      underline: const SizedBox.shrink(),
+      dropdownColor: GpsCamColors.surfaceRaised,
+      items: values
+          .map(
+            (item) => DropdownMenuItem<T>(
+              value: item,
+              child: Text(
+                labels[item] ?? item.toString(),
+                style: const TextStyle(fontSize: 11),
+              ),
+            ),
+          )
+          .toList(),
+      onChanged: (next) {
+        if (next != null) onChanged(next);
+      },
+    ),
+  );
 
   Widget _settingTile({
     required IconData icon,
@@ -230,12 +234,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Widget? trailing,
     VoidCallback? onTap,
   }) => _row(
-        icon: icon,
-        title: title,
-        subtitle: subtitle,
-        trailing: trailing ?? const Icon(Icons.chevron_right),
-        onTap: onTap,
-      );
+    icon: icon,
+    title: title,
+    subtitle: subtitle,
+    trailing: trailing ?? const Icon(Icons.chevron_right),
+    onTap: onTap,
+  );
 
   Widget _row({
     required IconData icon,
@@ -244,34 +248,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required Widget trailing,
     VoidCallback? onTap,
   }) => InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 9, 12, 9),
-          child: Row(
-            children: [
-              Icon(icon, color: GpsCamColors.lime, size: 23),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    if (subtitle != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Text(subtitle,
-                            style: const TextStyle(color: GpsCamColors.muted, fontSize: 10)),
-                      ),
-                  ],
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(14, 9, 12, 9),
+      child: Row(
+        children: [
+          Icon(icon, color: GpsCamColors.lime, size: 23),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                 ),
-              ),
-              trailing,
-            ],
+                if (subtitle != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: GpsCamColors.muted,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      );
-
+          trailing,
+        ],
+      ),
+    ),
+  );
 
   Future<void> _openLocationSettings() async {
     final opened = await Geolocator.openLocationSettings();
@@ -289,7 +302,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const ListTile(
-              title: Text('Penyimpanan Foto', style: TextStyle(fontWeight: FontWeight.w800)),
+              title: Text(
+                'Penyimpanan Foto',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
               subtitle: Text('Pilih tempat menyimpan hasil jepretan.'),
             ),
             ListTile(
@@ -326,15 +342,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'Semua foto yang tersimpan di GPS Cam dan metadata lokal akan dihapus. Salinan di galeri Android tidak dihapus.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Hapus semua')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus semua'),
+          ),
         ],
       ),
     );
     if (ok != true) return;
-    for (final photo in PhotoRepository.instance.photos.toList()) {
-      await PhotoRepository.instance.delete(photo.id);
-    }
+    await PhotoRepository.instance.clear();
     if (mounted) _message('Data GPS Cam berhasil dibersihkan.');
   }
 

@@ -19,11 +19,10 @@ class AppPreferences {
   bool get showOnMap => prefs.getBool('showOnMap') ?? true;
   bool get saveToGallery => prefs.getBool('saveToGallery') ?? true;
   int get jpegQuality => prefs.getInt('jpegQuality') ?? 92;
-  int get minAccuracy => prefs.getInt('minAccuracy') ?? 20;
   String get defaultRatio => prefs.getString('defaultRatio') ?? 'Asli';
-  String get overlayTemplate => prefs.getString('overlayTemplate') ?? 'Standar';
 
   Future<void> setBool(String key, bool value) => prefs.setBool(key, value);
   Future<void> setInt(String key, int value) => prefs.setInt(key, value);
-  Future<void> setString(String key, String value) => prefs.setString(key, value);
+  Future<void> setString(String key, String value) =>
+      prefs.setString(key, value);
 }

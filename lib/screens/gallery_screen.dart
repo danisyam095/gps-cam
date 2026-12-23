@@ -38,26 +38,38 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   List<PhotoRecord> get _visible {
     var list = _photos;
-    if (_filter == 'Favorit') list = list.where((photo) => photo.isFavorite).toList();
+    if (_filter == 'Favorit') {
+      list = list.where((photo) => photo.isFavorite).toList();
+    }
     if (_filter.startsWith('Album:')) {
       final albumAddress = _filter.substring('Album:'.length);
       list = list.where((photo) => photo.address == albumAddress).toList();
     }
-    if (_filter == 'Lokasi') list = list.where((photo) => photo.hasLocation).toList();
+    if (_filter == 'Lokasi') {
+      list = list.where((photo) => photo.hasLocation).toList();
+    }
     if (_filter == 'Hari Ini') {
       final now = DateTime.now();
-      list = list.where((photo) =>
-          photo.capturedAt.year == now.year &&
-          photo.capturedAt.month == now.month &&
-          photo.capturedAt.day == now.day).toList();
+      list = list
+          .where(
+            (photo) =>
+                photo.capturedAt.year == now.year &&
+                photo.capturedAt.month == now.month &&
+                photo.capturedAt.day == now.day,
+          )
+          .toList();
     }
     if (_search.text.trim().isNotEmpty) {
       final query = _search.text.toLowerCase();
-      list = list.where((photo) =>
-          photo.address.toLowerCase().contains(query) ||
-          photo.capturedAt.toString().toLowerCase().contains(query) ||
-          (photo.latitude?.toString() ?? '').contains(query) ||
-          (photo.longitude?.toString() ?? '').contains(query)).toList();
+      list = list
+          .where(
+            (photo) =>
+                photo.address.toLowerCase().contains(query) ||
+                photo.capturedAt.toString().toLowerCase().contains(query) ||
+                (photo.latitude?.toString() ?? '').contains(query) ||
+                (photo.longitude?.toString() ?? '').contains(query),
+          )
+          .toList();
     }
     return list;
   }
@@ -68,11 +80,17 @@ class _GalleryScreenState extends State<GalleryScreen> {
       final d = photo.capturedAt;
       final now = DateTime.now();
       final yesterdayDate = now.subtract(const Duration(days: 1));
-      final today = d.year == now.year && d.month == now.month && d.day == now.day;
-      final yesterday = d.year == yesterdayDate.year &&
+      final today =
+          d.year == now.year && d.month == now.month && d.day == now.day;
+      final yesterday =
+          d.year == yesterdayDate.year &&
           d.month == yesterdayDate.month &&
           d.day == yesterdayDate.day;
-      final label = today ? 'Hari Ini' : yesterday ? 'Kemarin' : _date(d);
+      final label = today
+          ? 'Hari Ini'
+          : yesterday
+          ? 'Kemarin'
+          : _date(d);
       result.putIfAbsent(label, () => []).add(photo);
     }
     return result;
@@ -81,19 +99,34 @@ class _GalleryScreenState extends State<GalleryScreen> {
   String _date(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')} ${_month(d.month)} ${d.year}';
   String _month(int month) => const [
-        'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-        'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
-      ][month - 1];
-
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ][month - 1];
 
   Future<void> _chooseAlbum() async {
     final groups = <String, List<PhotoRecord>>{};
-    for (final photo in _photos.where((item) => item.address.trim().isNotEmpty)) {
+    for (final photo in _photos.where(
+      (item) => item.address.trim().isNotEmpty,
+    )) {
       groups.putIfAbsent(photo.address, () => []).add(photo);
     }
     if (groups.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Album lokasi akan tersedia setelah ada foto beralamat GPS.')),
+        const SnackBar(
+          content: Text(
+            'Album lokasi akan tersedia setelah ada foto beralamat GPS.',
+          ),
+        ),
       );
       return;
     }
@@ -109,8 +142,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
           child: Column(
             children: [
               const ListTile(
-                title: Text('Album lokasi', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('Foto dikelompokkan menggunakan alamat saat pemotretan.'),
+                title: Text(
+                  'Album lokasi',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  'Foto dikelompokkan menggunakan alamat saat pemotretan.',
+                ),
               ),
               Expanded(
                 child: ListView.separated(
@@ -119,8 +157,15 @@ class _GalleryScreenState extends State<GalleryScreen> {
                   itemBuilder: (context, index) {
                     final entry = entries[index];
                     return ListTile(
-                      leading: const Icon(Icons.location_on_outlined, color: GpsCamColors.lime),
-                      title: Text(entry.key, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      leading: const Icon(
+                        Icons.location_on_outlined,
+                        color: GpsCamColors.lime,
+                      ),
+                      title: Text(
+                        entry.key,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       subtitle: Text('${entry.value.length} foto'),
                       onTap: () => Navigator.pop(context, entry.key),
                     );
@@ -143,13 +188,15 @@ class _GalleryScreenState extends State<GalleryScreen> {
   Future<void> _open(PhotoRecord photo) async {
     if (_selected.isNotEmpty) {
       setState(() {
-        _selected.contains(photo.id) ? _selected.remove(photo.id) : _selected.add(photo.id);
+        _selected.contains(photo.id)
+            ? _selected.remove(photo.id)
+            : _selected.add(photo.id);
       });
       return;
     }
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => PhotoDetailScreen(photoId: photo.id),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PhotoDetailScreen(photoId: photo.id)),
+    );
     _reload();
   }
 
@@ -159,7 +206,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
         .map((photo) => XFile(photo.path))
         .toList();
     if (files.isNotEmpty) {
-      await SharePlus.instance.share(ShareParams(files: files, text: 'Foto dari GPS Cam'));
+      await SharePlus.instance.share(
+        ShareParams(files: files, text: 'Foto dari GPS Cam'),
+      );
     }
   }
 
@@ -170,8 +219,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
         title: const Text('Hapus foto?'),
         content: Text('Hapus ${_selected.length} foto dari GPS Cam?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Hapus')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
         ],
       ),
     );
@@ -209,7 +264,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     _selected.addAll(visible.map((photo) => photo.id));
                   }
                 }),
-                icon: Icon(_selected.isEmpty ? Icons.library_add_check_outlined : Icons.close),
+                icon: Icon(
+                  _selected.isEmpty
+                      ? Icons.library_add_check_outlined
+                      : Icons.close,
+                ),
               ),
               PopupMenuButton<String>(
                 onSelected: (value) {
@@ -256,14 +315,22 @@ class _GalleryScreenState extends State<GalleryScreen> {
                         child: Row(
                           children: [
                             Expanded(
-                              child: Text(entry.key,
-                                  style: const TextStyle(
-                                      color: GpsCamColors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800)),
+                              child: Text(
+                                entry.key,
+                                style: const TextStyle(
+                                  color: GpsCamColors.white,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
-                            Text('${entry.value.length} foto',
-                                style: const TextStyle(color: GpsCamColors.muted, fontSize: 12)),
+                            Text(
+                              '${entry.value.length} foto',
+                              style: const TextStyle(
+                                color: GpsCamColors.muted,
+                                fontSize: 12,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -271,42 +338,61 @@ class _GalleryScreenState extends State<GalleryScreen> {
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: entry.value.length,
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 4,
-                          crossAxisSpacing: 5,
-                          mainAxisSpacing: 5,
-                        ),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 4,
+                              crossAxisSpacing: 5,
+                              mainAxisSpacing: 5,
+                            ),
                         itemBuilder: (context, index) {
                           final photo = entry.value[index];
                           final selected = _selected.contains(photo.id);
                           return GestureDetector(
                             onTap: () => _open(photo),
-                            onLongPress: () => setState(() => _selected.add(photo.id)),
+                            onLongPress: () =>
+                                setState(() => _selected.add(photo.id)),
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(8),
-                                  child: Image.file(File(photo.path), fit: BoxFit.cover),
+                                  child: Image.file(
+                                    File(photo.path),
+                                    fit: BoxFit.cover,
+                                    cacheWidth: 300,
+                                    cacheHeight: 300,
+                                  ),
                                 ),
                                 if (photo.isFavorite)
                                   const Positioned(
                                     top: 4,
                                     right: 4,
-                                    child: Icon(Icons.favorite, color: GpsCamColors.lime, size: 16),
+                                    child: Icon(
+                                      Icons.favorite,
+                                      color: GpsCamColors.lime,
+                                      size: 16,
+                                    ),
                                   ),
                                 if (selected)
                                   Container(
                                     decoration: BoxDecoration(
-                                      color: GpsCamColors.lime.withValues(alpha: 0.28),
-                                      border: Border.all(color: GpsCamColors.lime, width: 2),
+                                      color: GpsCamColors.lime.withValues(
+                                        alpha: 0.28,
+                                      ),
+                                      border: Border.all(
+                                        color: GpsCamColors.lime,
+                                        width: 2,
+                                      ),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: const Align(
                                       alignment: Alignment.topRight,
                                       child: Padding(
                                         padding: EdgeInsets.all(3),
-                                        child: Icon(Icons.check_circle, color: GpsCamColors.lime),
+                                        child: Icon(
+                                          Icons.check_circle,
+                                          color: GpsCamColors.lime,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -319,7 +405,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
                                       color: Colors.white,
                                       fontSize: 9,
                                       fontWeight: FontWeight.w700,
-                                      shadows: [Shadow(blurRadius: 4, color: Colors.black)],
+                                      shadows: [
+                                        Shadow(
+                                          blurRadius: 4,
+                                          color: Colors.black,
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -348,7 +439,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, index) {
           final value = filters[index];
-          final active = value == 'Album' ? _filter.startsWith('Album:') : _filter == value;
+          final active = value == 'Album'
+              ? _filter.startsWith('Album:')
+              : _filter == value;
           return ChoiceChip(
             label: Text(value),
             selected: active,
@@ -376,43 +469,56 @@ class _GalleryScreenState extends State<GalleryScreen> {
   }
 
   Widget _selectionBar() => Container(
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
-        decoration: const BoxDecoration(
-          color: GpsCamColors.surface,
-          border: Border(top: BorderSide(color: GpsCamColors.line)),
+    padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+    decoration: const BoxDecoration(
+      color: GpsCamColors.surface,
+      border: Border(top: BorderSide(color: GpsCamColors.line)),
+    ),
+    child: Row(
+      children: [
+        Expanded(child: Text('${_selected.length} dipilih')),
+        IconButton(
+          onPressed: _shareSelected,
+          icon: const Icon(Icons.share_outlined),
         ),
-        child: Row(
-          children: [
-            Expanded(child: Text('${_selected.length} dipilih')),
-            IconButton(onPressed: _shareSelected, icon: const Icon(Icons.share_outlined)),
-            IconButton(
-              onPressed: _deleteSelected,
-              icon: const Icon(Icons.delete_outline, color: GpsCamColors.danger),
-            ),
-            IconButton(onPressed: () => setState(() => _selected.clear()),
-                icon: const Icon(Icons.close)),
-          ],
+        IconButton(
+          onPressed: _deleteSelected,
+          icon: const Icon(Icons.delete_outline, color: GpsCamColors.danger),
         ),
-      );
+        IconButton(
+          onPressed: () => setState(() => _selected.clear()),
+          icon: const Icon(Icons.close),
+        ),
+      ],
+    ),
+  );
 
   Widget _empty() => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.photo_library_outlined, size: 54, color: GpsCamColors.muted),
-            const SizedBox(height: 12),
-            const Text('Belum ada foto',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-            const SizedBox(height: 5),
-            const Text('Foto yang diambil akan muncul di sini.',
-                style: TextStyle(color: GpsCamColors.muted)),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: _reload,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Muat ulang'),
-            ),
-          ],
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.photo_library_outlined,
+          size: 54,
+          color: GpsCamColors.muted,
         ),
-      );
+        const SizedBox(height: 12),
+        const Text(
+          'Belum ada foto',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+        ),
+        const SizedBox(height: 5),
+        const Text(
+          'Foto yang diambil akan muncul di sini.',
+          style: TextStyle(color: GpsCamColors.muted),
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: _reload,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Muat ulang'),
+        ),
+      ],
+    ),
+  );
 }

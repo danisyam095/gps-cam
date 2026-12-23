@@ -41,17 +41,23 @@ Without that flag, the Maps screen intentionally shows its setup placeholder eve
 
 Do not commit a real API key. Restrict the key to the Android package and signing certificate used by your build.
 
-## Prepare Android project
+## Android project
 
-The repository contains the Flutter source and a reproducible Android bootstrap script. With Flutter installed:
+This repository includes the Android runner only. It was generated with:
 
 ```bash
-flutter pub get
-bash tool/bootstrap_android.sh
-flutter run
+flutter create --platforms=android --org com.danisyam095 --project-name gps_cam .
 ```
 
-The script generates the standard Android runner files for the installed Flutter SDK, then applies GPS Cam's Android manifest and Maps resource. Android API 24 is set as the minimum SDK.
+Android API 24 is the minimum supported Android version.
+
+To generate the Android runner if it is missing, then apply the GPS Cam manifest, Maps resource, and minimum SDK configuration:
+
+```bash
+bash tool/bootstrap_android.sh
+```
+
+After setup, use `flutter pub get` and `flutter run` as usual.
 
 ## Build APK
 

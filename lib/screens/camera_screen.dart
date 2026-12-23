@@ -1,18 +1,20 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:camera/camera.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:gal/gal.dart';
-import 'package:image/image.dart' as img;
 import '../models/photo_record.dart';
 import '../services/app_preferences.dart';
 import '../services/location_service.dart';
 import '../services/photo_repository.dart';
 import '../theme.dart';
 import '../utils/watermark.dart';
-import 'photo_detail_screen.dart';
+import 'gallery_screen.dart';
+import 'settings_screen.dart';
 import '../widgets/app_header.dart';
 
 class CameraScreen extends StatefulWidget {
@@ -21,7 +23,8 @@ class CameraScreen extends StatefulWidget {
   State<CameraScreen> createState() => _CameraScreenState();
 }
 
-class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver {
+class _CameraScreenState extends State<CameraScreen>
+    with WidgetsBindingObserver {
   CameraController? _camera;
   List<CameraDescription> _cameras = [];
   int _cameraIndex = 0;
@@ -31,9 +34,18 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   bool _showGrid = true;
   bool _busy = false;
   String? _cameraError;
+  String? _cameraNotice;
+  bool _cameraNoticeIsError = false;
   LocationSnapshot? _location;
   PhotoRecord? _latest;
+  final _previewKey = GlobalKey();
+  final _overlayKey = GlobalKey();
+  DateTime? _overlayCapturedAt;
   Timer? _gpsTimer;
+  Timer? _cameraNoticeTimer;
+  String? _deviceName;
+  Future<void>? _cameraInitialization;
+  bool _paused = false;
 
   @override
   void initState() {
@@ -43,7 +55,10 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     LocationService.instance.startCompass();
     _initializeCamera();
     _refreshLocation();
-    _gpsTimer = Timer.periodic(const Duration(seconds: 20), (_) => _refreshLocation());
+    _gpsTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _refreshLocation(),
+    );
     _loadLatest();
   }
 
@@ -52,18 +67,45 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     if (mounted) setState(() => _latest = photos.isEmpty ? null : photos.first);
   }
 
+  Future<void> _openGallery() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => const Scaffold(body: SafeArea(child: GalleryScreen())),
+      ),
+    );
+    await _loadLatest();
+  }
+
   Future<void> _initializeCamera() async {
+    final pending = _cameraInitialization;
+    if (pending != null) return pending;
+    final initialization = _initializeCameraController();
+    _cameraInitialization = initialization;
+    try {
+      await initialization;
+    } finally {
+      if (identical(_cameraInitialization, initialization)) {
+        _cameraInitialization = null;
+      }
+    }
+  }
+
+  Future<void> _initializeCameraController() async {
     try {
       _cameras = await availableCameras();
+      if (_paused || !mounted) return;
       if (_cameras.isEmpty) {
-        if (mounted) setState(() => _cameraError = 'Kamera tidak ditemukan pada perangkat ini.');
+        if (mounted) {
+          setState(
+            () => _cameraError = 'Kamera tidak ditemukan pada perangkat ini.',
+          );
+        }
         return;
       }
       _cameraIndex = _cameraIndex.clamp(0, _cameras.length - 1);
       CameraController? controller;
       CameraException? lastError;
       for (final preset in [
-        ResolutionPreset.max,
         ResolutionPreset.veryHigh,
         ResolutionPreset.high,
         ResolutionPreset.medium,
@@ -89,10 +131,11 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         }
       }
       if (controller == null) {
-        throw lastError ?? CameraException(
-          'CameraUnavailable',
-          'Tidak ada resolusi kamera yang kompatibel.',
-        );
+        throw lastError ??
+            CameraException(
+              'CameraUnavailable',
+              'Tidak ada resolusi kamera yang kompatibel.',
+            );
       }
       try {
         await controller.setFlashMode(_flashMode);
@@ -100,6 +143,10 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         _flashMode = FlashMode.off;
       }
       if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      if (_paused) {
         await controller.dispose();
         return;
       }
@@ -138,15 +185,24 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _paused = true;
+      _gpsTimer?.cancel();
+      _gpsTimer = null;
       final controller = _camera;
       _camera = null;
       if (controller != null) {
         unawaited(controller.dispose());
       }
     } else if (state == AppLifecycleState.resumed) {
+      _paused = false;
       _initializeCamera();
       _refreshLocation();
+      _gpsTimer ??= Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => _refreshLocation(),
+      );
     }
   }
 
@@ -155,67 +211,30 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     try {
       await _camera?.setFlashMode(mode);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Flash tidak didukung kamera ini.')),
-        );
-      }
+      _showCameraNotice('Flash tidak didukung kamera ini.', isError: true);
     }
   }
 
-  Future<void> _showFlashMenu() async {
-    final selected = await showModalBottomSheet<FlashMode>(
-      context: context,
-      backgroundColor: GpsCamColors.surface,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(title: Text('Flash', style: TextStyle(fontWeight: FontWeight.bold))),
-            for (final item in [
-              (FlashMode.off, 'Mati', Icons.flash_off_rounded),
-              (FlashMode.auto, 'Otomatis', Icons.flash_auto_rounded),
-              (FlashMode.always, 'Aktif', Icons.flash_on_rounded),
-            ])
-              ListTile(
-                leading: Icon(item.$3, color: _flashMode == item.$1 ? GpsCamColors.lime : null),
-                title: Text(item.$2),
-                trailing: _flashMode == item.$1
-                    ? const Icon(Icons.check, color: GpsCamColors.lime)
-                    : null,
-                onTap: () => Navigator.pop(context, item.$1),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (selected != null) await _setFlash(selected);
+  void _showCameraNotice(String message, {bool isError = false}) {
+    _cameraNoticeTimer?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _cameraNotice = message;
+      _cameraNoticeIsError = isError;
+    });
+    _cameraNoticeTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _cameraNotice = null);
+    });
   }
 
-  Future<void> _showRatioMenu() async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: GpsCamColors.surface,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(title: Text('Rasio hasil foto')),
-            for (final ratio in ['Asli', '4:3', '16:9'])
-              ListTile(
-                title: Text(ratio),
-                trailing: _ratio == ratio
-                    ? const Icon(Icons.check, color: GpsCamColors.lime)
-                    : null,
-                onTap: () => Navigator.pop(context, ratio),
-              ),
-          ],
-        ),
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => const Scaffold(body: SafeArea(child: SettingsScreen())),
       ),
     );
-    if (selected != null && mounted) {
-      setState(() => _ratio = selected);
-      await AppPreferences.instance.setString('defaultRatio', selected);
+    if (mounted) {
+      setState(() => _ratio = AppPreferences.instance.defaultRatio);
     }
   }
 
@@ -226,8 +245,9 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       (camera) => camera.lensDirection != currentDirection,
     );
     if (oppositeIndex < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kamera depan/belakang lain tidak tersedia.')),
+      _showCameraNotice(
+        'Kamera depan/belakang lain tidak tersedia.',
+        isError: true,
       );
       return;
     }
@@ -285,51 +305,57 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       }
       if (!mounted) return;
       if (snapshot == null && !await _confirmWithoutGps()) return;
-      if (snapshot != null && snapshot.accuracy > AppPreferences.instance.minAccuracy) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Akurasi GPS ±${snapshot.accuracy.toStringAsFixed(0)} m melewati batas ±${AppPreferences.instance.minAccuracy} m. Tunggu sinyal lebih baik.',
-              ),
-            ),
-          );
-        }
-        return;
-      }
 
       final rawFile = await controller.takePicture();
       final capturedAt = DateTime.now();
+      if (!mounted) return;
       var deviceName = 'Perangkat tidak diketahui';
-      try {
-        final deviceInfo = await DeviceInfoPlugin().androidInfo;
-        deviceName = '${deviceInfo.manufacturer} ${deviceInfo.model}'.trim();
-      } catch (_) {
-        // Device metadata is optional; photo capture must continue if unavailable.
+      if (_deviceName != null) {
+        deviceName = _deviceName!;
+      } else {
+        try {
+          final deviceInfo = await DeviceInfoPlugin().androidInfo;
+          deviceName = '${deviceInfo.manufacturer} ${deviceInfo.model}'.trim();
+          _deviceName = deviceName;
+        } catch (_) {
+          // Device metadata is optional; photo capture must continue if unavailable.
+        }
       }
       final id = capturedAt.microsecondsSinceEpoch.toString();
-      final date = _dateLabel(capturedAt);
-      final time = _timeLabel(capturedAt);
       final prefs = AppPreferences.instance;
       final input = await rawFile.readAsBytes();
-      final bytes = await compute(renderGpsWatermark, {
+      Uint8List? overlayPng;
+      double? previewWidth;
+      double? overlayPixelRatio;
+      if (prefs.overlayEnabled && snapshot != null) {
+        final renderedOverlay = await _renderPreviewOverlay(
+          snapshot,
+          capturedAt,
+        );
+        overlayPng = renderedOverlay.png;
+        previewWidth = renderedOverlay.previewWidth;
+        overlayPixelRatio = renderedOverlay.pixelRatio;
+      } else if (prefs.overlayEnabled) {
+        setState(() {
+          _location = null;
+          _overlayCapturedAt = capturedAt;
+        });
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      final result = await compute(renderGpsWatermark, {
         'bytes': input,
         'ratio': _ratio,
-        'enabled': prefs.overlayEnabled,
-        'template': prefs.overlayTemplate,
+        'enabled': overlayPng != null,
         'quality': prefs.jpegQuality,
-        'address': snapshot?.address ?? 'Alamat tidak tersedia',
-        'latitude': snapshot?.latitude,
-        'longitude': snapshot?.longitude,
-        'accuracy': snapshot?.accuracy,
-        'altitude': snapshot?.altitude,
-        'speed': snapshot?.speed,
-        'heading': snapshot?.heading,
-        'date': date,
-        'time': time,
+        'overlayPng': overlayPng,
+        'previewWidth': previewWidth,
+        'overlayPixelRatio': overlayPixelRatio,
+        'overlayLeft': 12.0,
+        'overlayBottom': 14.0,
       });
-      final decoded = img.decodeImage(bytes);
-      if (decoded == null) throw StateError('Foto hasil kamera tidak dapat dibaca.');
+      final bytes = result['bytes'] as Uint8List;
+      final width = result['width'] as int;
+      final height = result['height'] as int;
       final path = await PhotoRepository.instance.newPhotoPath(id);
       final file = File(path);
       await file.writeAsBytes(bytes, flush: true);
@@ -344,8 +370,8 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         altitude: snapshot?.altitude,
         speed: snapshot?.speed,
         heading: snapshot?.heading,
-        width: decoded.width,
-        height: decoded.height,
+        width: width,
+        height: height,
         bytes: await file.length(),
         device: deviceName,
       );
@@ -357,40 +383,77 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
           await Gal.putImage(path, album: 'GPS Cam');
           message = 'Foto tersimpan di GPS Cam dan galeri perangkat.';
         } on GalException catch (error) {
-          message = 'Foto tersimpan di GPS Cam. Galeri perangkat: ${error.type.message}';
+          message =
+              'Foto tersimpan di GPS Cam. Galeri perangkat: ${error.type.message}';
         } catch (_) {
-          message = 'Foto tersimpan di GPS Cam, tetapi gagal disalin ke galeri perangkat.';
+          message =
+              'Foto tersimpan di GPS Cam, tetapi gagal disalin ke galeri perangkat.';
         }
       }
       if (!mounted) return;
       setState(() => _latest = photo);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      _showCameraNotice(message);
     } on CameraException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengambil foto: ${error.description ?? error.code}')),
-        );
-      }
+      _showCameraNotice(
+        'Gagal mengambil foto: ${error.description ?? error.code}',
+        isError: true,
+      );
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal menyimpan foto: $error')),
-        );
-      }
+      _showCameraNotice('Gagal menyimpan foto: $error', isError: true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _overlayCapturedAt = null;
+        });
+      }
     }
   }
 
-  String _dateLabel(DateTime date) =>
-      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-  String _timeLabel(DateTime date) =>
-      '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  Future<({Uint8List png, double previewWidth, double pixelRatio})>
+  _renderPreviewOverlay(LocationSnapshot snapshot, DateTime capturedAt) async {
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final previewImageWidth = _camera?.value.previewSize?.height;
+    setState(() {
+      _location = snapshot;
+      _overlayCapturedAt = capturedAt;
+    });
+    await WidgetsBinding.instance.endOfFrame;
+
+    final overlayObject = _overlayKey.currentContext?.findRenderObject();
+    final previewObject = _previewKey.currentContext?.findRenderObject();
+    if (overlayObject is! RenderRepaintBoundary ||
+        !overlayObject.hasSize ||
+        previewObject is! RenderBox ||
+        !previewObject.hasSize) {
+      throw StateError('Overlay preview belum siap untuk dirender.');
+    }
+
+    final pixelRatio = previewImageWidth == null
+        ? devicePixelRatio * 2.5
+        : (previewImageWidth / previewObject.size.width * devicePixelRatio)
+              .clamp(1.0, 12.0);
+    final image = await overlayObject.toImage(pixelRatio: pixelRatio);
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) {
+        throw StateError('Overlay preview gagal dikonversi ke PNG.');
+      }
+      return (
+        png: data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        previewWidth: previewObject.size.width,
+        pixelRatio: pixelRatio,
+      );
+    } finally {
+      image.dispose();
+    }
+  }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _gpsTimer?.cancel();
+    _cameraNoticeTimer?.cancel();
     _camera?.dispose();
     super.dispose();
   }
@@ -407,8 +470,10 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
           child: _cameraError != null
               ? _CameraError(message: _cameraError!, onRetry: _initializeCamera)
               : _camera == null || !_camera!.value.isInitialized
-                  ? const Center(child: CircularProgressIndicator(color: GpsCamColors.lime))
-                  : _buildPreview(),
+              ? const Center(
+                  child: CircularProgressIndicator(color: GpsCamColors.lime),
+                )
+              : _buildPreview(),
         ),
         _captureControls(),
       ],
@@ -420,6 +485,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
       child: Stack(
+        key: _previewKey,
         fit: StackFit.expand,
         children: [
           ColoredBox(
@@ -433,14 +499,69 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
               ),
             ),
           ),
-          if (_showGrid) const Positioned.fill(child: CustomPaint(painter: _GridPainter())),
+          if (_showGrid)
+            const Positioned.fill(child: CustomPaint(painter: _GridPainter())),
           Positioned(top: 12, left: 18, right: 18, child: _toolbar()),
+          if (_cameraNotice != null)
+            Positioned(
+              top: 68,
+              left: 14,
+              right: 14,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: GpsCamColors.background.withValues(alpha: 0.84),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color:
+                          (_cameraNoticeIsError
+                                  ? GpsCamColors.danger
+                                  : GpsCamColors.lime)
+                              .withValues(alpha: 0.55),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _cameraNoticeIsError
+                            ? Icons.warning_amber_rounded
+                            : Icons.check_circle_outline_rounded,
+                        color: _cameraNoticeIsError
+                            ? GpsCamColors.danger
+                            : GpsCamColors.lime,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _cameraNotice!,
+                          style: const TextStyle(
+                            color: GpsCamColors.white,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           if (AppPreferences.instance.overlayEnabled && _location != null)
             Positioned(
               left: 12,
               right: 12,
               bottom: 14,
-              child: _LocationOverlay(snapshot: _location!, template: AppPreferences.instance.overlayTemplate),
+              child: RepaintBoundary(
+                key: _overlayKey,
+                child: _LocationOverlay(
+                  snapshot: _location!,
+                  capturedAt: _overlayCapturedAt ?? DateTime.now(),
+                ),
+              ),
             ),
         ],
       ),
@@ -449,7 +570,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
 
   Widget _toolbar() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       decoration: BoxDecoration(
         color: const Color(0xDD00180F),
         borderRadius: BorderRadius.circular(30),
@@ -457,54 +578,114 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _ToolButton(
+          _toolDropdown<FlashMode>(
             icon: _flashMode == FlashMode.off
                 ? Icons.flash_off_rounded
                 : _flashMode == FlashMode.always
-                    ? Icons.flash_on_rounded
-                    : Icons.flash_auto_rounded,
+                ? Icons.flash_on_rounded
+                : Icons.flash_auto_rounded,
             label: 'Flash',
-            onTap: _showFlashMenu,
+            valueLabel: _flashMode == FlashMode.off
+                ? 'Mati'
+                : _flashMode == FlashMode.always
+                ? 'Aktif'
+                : 'Auto',
+            options: const [
+              (FlashMode.off, 'Mati'),
+              (FlashMode.auto, 'Otomatis'),
+              (FlashMode.always, 'Aktif'),
+            ],
+            onSelected: _setFlash,
           ),
-          _ToolButton(
+          _toolDropdown<int>(
             icon: Icons.timer_outlined,
-            label: _timerSeconds == 0 ? 'Off' : '${_timerSeconds}s',
-            onTap: () => setState(() {
-              _timerSeconds = _timerSeconds == 0 ? 3 : _timerSeconds == 3 ? 10 : 0;
-            }),
+            label: 'Timer',
+            valueLabel: _timerSeconds == 0 ? 'Off' : '${_timerSeconds}s',
+            options: const [
+              (0, 'Off'),
+              (3, '3s'),
+              (5, '5s'),
+              (10, '10s'),
+              (15, '15s'),
+            ],
+            onSelected: (seconds) => setState(() => _timerSeconds = seconds),
           ),
           _ToolButton(
             icon: Icons.grid_4x4_rounded,
-            label: _showGrid ? 'Grid' : 'Grid off',
+            label: 'Rules ${_showGrid ? 'ON' : 'OFF'}',
+            iconColor: _showGrid ? GpsCamColors.lime : GpsCamColors.white,
             onTap: () => setState(() => _showGrid = !_showGrid),
           ),
           _ToolButton(
-            icon: Icons.aspect_ratio_rounded,
-            label: _ratio,
-            onTap: _showRatioMenu,
+            icon: Icons.settings_outlined,
+            label: 'Settings',
+            onTap: _openSettings,
           ),
         ],
       ),
     );
   }
 
+  Widget _toolDropdown<T>({
+    required IconData icon,
+    required String label,
+    required String valueLabel,
+    required List<(T, String)> options,
+    required ValueChanged<T> onSelected,
+  }) => Expanded(
+    child: PopupMenuButton<T>(
+      padding: EdgeInsets.zero,
+      tooltip: label,
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        for (final option in options)
+          PopupMenuItem<T>(value: option.$1, child: Text(option.$2)),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 21, color: GpsCamColors.white),
+            const SizedBox(height: 1),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    valueLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: GpsCamColors.white,
+                      fontSize: 9,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_drop_down,
+                  size: 13,
+                  color: GpsCamColors.white,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   Widget _captureControls() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           GestureDetector(
-            onTap: _latest == null
-                ? null
-                : () {
-                    Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => PhotoDetailScreen(photoId: _latest!.id),
-                    ));
-                  },
+            onTap: _openGallery,
             child: SizedBox(
-              width: 64,
-              height: 64,
+              width: 56,
+              height: 56,
               child: _latest == null
                   ? DecoratedBox(
                       decoration: BoxDecoration(
@@ -512,11 +693,19 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: GpsCamColors.line),
                       ),
-                      child: const Icon(Icons.image_outlined, color: GpsCamColors.muted),
+                      child: const Icon(
+                        Icons.image_outlined,
+                        color: GpsCamColors.muted,
+                      ),
                     )
                   : ClipRRect(
                       borderRadius: BorderRadius.circular(14),
-                      child: Image.file(File(_latest!.path), fit: BoxFit.cover),
+                      child: Image.file(
+                        File(_latest!.path),
+                        fit: BoxFit.cover,
+                        cacheWidth: 180,
+                        cacheHeight: 180,
+                      ),
                     ),
             ),
           ),
@@ -531,22 +720,31 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                 border: Border.all(color: GpsCamColors.lime, width: 5),
               ),
               child: Container(
-                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
                 child: _busy
                     ? const Padding(
                         padding: EdgeInsets.all(20),
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: GpsCamColors.background),
+                          strokeWidth: 2,
+                          color: GpsCamColors.background,
+                        ),
                       )
                     : null,
               ),
             ),
           ),
-          IconButton(
-            onPressed: _flipCamera,
-            icon: const Icon(Icons.cameraswitch_outlined, size: 38),
-            color: GpsCamColors.white,
-            tooltip: 'Balik kamera',
+          SizedBox(
+            width: 56,
+            height: 56,
+            child: IconButton(
+              onPressed: _flipCamera,
+              icon: const Icon(Icons.cameraswitch_outlined, size: 34),
+              color: GpsCamColors.white,
+              tooltip: 'Balik kamera',
+            ),
           ),
         ],
       ),
@@ -555,26 +753,41 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
 }
 
 class _ToolButton extends StatelessWidget {
-  const _ToolButton({required this.icon, required this.label, required this.onTap});
+  const _ToolButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.iconColor = GpsCamColors.white,
+  });
+
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color iconColor;
+
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 23, color: GpsCamColors.white),
-              const SizedBox(height: 2),
-              Text(label, style: const TextStyle(color: GpsCamColors.white, fontSize: 10)),
-            ],
-          ),
+  Widget build(BuildContext context) => Expanded(
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 21, color: iconColor),
+            const SizedBox(height: 1),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: GpsCamColors.white, fontSize: 9),
+            ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _GridPainter extends CustomPainter {
@@ -584,37 +797,51 @@ class _GridPainter extends CustomPainter {
     final paint = Paint()
       ..color = Colors.white.withValues(alpha: 0.42)
       ..strokeWidth = 0.7;
-    canvas.drawLine(Offset(size.width / 3, 0), Offset(size.width / 3, size.height), paint);
-    canvas.drawLine(Offset(size.width * 2 / 3, 0), Offset(size.width * 2 / 3, size.height), paint);
-    canvas.drawLine(Offset(0, size.height / 3), Offset(size.width, size.height / 3), paint);
-    canvas.drawLine(Offset(0, size.height * 2 / 3), Offset(size.width, size.height * 2 / 3), paint);
+    canvas.drawLine(
+      Offset(size.width / 3, 0),
+      Offset(size.width / 3, size.height),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width * 2 / 3, 0),
+      Offset(size.width * 2 / 3, size.height),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(0, size.height / 3),
+      Offset(size.width, size.height / 3),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(0, size.height * 2 / 3),
+      Offset(size.width, size.height * 2 / 3),
+      paint,
+    );
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _LocationOverlay extends StatelessWidget {
-  const _LocationOverlay({required this.snapshot, required this.template});
+  const _LocationOverlay({required this.snapshot, required this.capturedAt});
   final LocationSnapshot snapshot;
-  final String template;
-
-  String _stamp(DateTime date) {
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final year = date.year.toString();
-    final hour = date.hour.toString().padLeft(2, '0');
-    final minute = date.minute.toString().padLeft(2, '0');
-    return '$day/$month/$year  $hour:$minute';
-  }
+  final DateTime capturedAt;
 
   @override
   Widget build(BuildContext context) {
-    final stamp = _stamp(DateTime.now());
+    final date =
+        '${capturedAt.day.toString().padLeft(2, '0')}/'
+        '${capturedAt.month.toString().padLeft(2, '0')}/'
+        '${capturedAt.year}';
+    final time =
+        '${capturedAt.hour.toString().padLeft(2, '0')}:'
+        '${capturedAt.minute.toString().padLeft(2, '0')}';
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: const Color(0xE800180F),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: GpsCamColors.line),
       ),
       child: Column(
@@ -623,100 +850,84 @@ class _LocationOverlay extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.camera_alt_rounded, color: GpsCamColors.lime, size: 18),
-              const SizedBox(width: 7),
-              const Expanded(
-                child: Text(
-                  'GPS Cam',
-                  style: TextStyle(
-                    color: GpsCamColors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-              Text('Foto: $stamp',
-                  style: const TextStyle(fontSize: 10, color: GpsCamColors.white)),
-            ],
-          ),
-          const Divider(height: 14, color: GpsCamColors.line),
-          Row(
-            children: [
-              const Icon(Icons.location_on, color: GpsCamColors.lime, size: 19),
-              const SizedBox(width: 7),
+              const Icon(Icons.location_on, color: GpsCamColors.lime, size: 14),
+              const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   '${snapshot.latitude.toStringAsFixed(6)}, ${snapshot.longitude.toStringAsFixed(6)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: GpsCamColors.lime,
                     fontWeight: FontWeight.w800,
-                    fontSize: 12,
+                    fontSize: 10,
                   ),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  '|',
+                  style: TextStyle(color: GpsCamColors.muted, fontSize: 11),
+                ),
+              ),
+              const Icon(
+                Icons.calendar_today_outlined,
+                color: GpsCamColors.muted,
+                size: 12,
+              ),
+              const SizedBox(width: 3),
+              Text(
+                date,
+                style: const TextStyle(
+                  color: GpsCamColors.white,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 7),
+              const Icon(
+                Icons.access_time_rounded,
+                color: GpsCamColors.muted,
+                size: 12,
+              ),
+              const SizedBox(width: 3),
+              Text(
+                time,
+                style: const TextStyle(
+                  color: GpsCamColors.white,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const Divider(height: 10, color: GpsCamColors.line),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.map_outlined, color: GpsCamColors.white, size: 18),
-              const SizedBox(width: 8),
+              const Icon(
+                Icons.map_outlined,
+                color: GpsCamColors.white,
+                size: 15,
+              ),
+              const SizedBox(width: 5),
               Expanded(
                 child: Text(
                   snapshot.address,
-                  softWrap: true,
                   style: const TextStyle(
                     color: GpsCamColors.white,
-                    fontSize: 11,
-                    height: 1.2,
+                    fontSize: 10,
+                    height: 1.15,
                   ),
                 ),
               ),
             ],
           ),
-          if (template != 'Ringkas') ...[
-            const Divider(height: 15, color: GpsCamColors.line),
-            Row(
-              children: [
-                _Metric(label: 'Akurasi', value: '±${snapshot.accuracy.toStringAsFixed(0)} m'),
-                _Metric(label: 'Ketinggian', value: '${snapshot.altitude.toStringAsFixed(0)} m'),
-                _Metric(label: 'Kecepatan', value: '${(snapshot.speed * 3.6).toStringAsFixed(0)} km/h'),
-                _Metric(label: 'Arah', value: _directionLabel(snapshot.heading)),
-              ],
-            ),
-          ],
         ],
       ),
     );
   }
-}
-
-String _directionLabel(double heading) {
-  final normalized = (heading % 360 + 360) % 360;
-  const directions = ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'];
-  final index = ((normalized + 22.5) / 45).floor() % 8;
-  return '${normalized.toStringAsFixed(0)}° (${directions[index]})';
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value});
-  final String label;
-  final String value;
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: const TextStyle(color: GpsCamColors.muted, fontSize: 9)),
-            const SizedBox(height: 2),
-            Text(value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: GpsCamColors.lime, fontSize: 11, fontWeight: FontWeight.w800)),
-          ],
-        ),
-      );
 }
 
 class _CameraError extends StatelessWidget {
@@ -725,18 +936,22 @@ class _CameraError extends StatelessWidget {
   final VoidCallback onRetry;
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.no_photography_outlined, size: 52, color: GpsCamColors.lime),
-              const SizedBox(height: 12),
-              Text(message, textAlign: TextAlign.center),
-              const SizedBox(height: 18),
-              FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.no_photography_outlined,
+            size: 52,
+            color: GpsCamColors.lime,
           ),
-        ),
-      );
+          const SizedBox(height: 12),
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: 18),
+          FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
+        ],
+      ),
+    ),
+  );
 }

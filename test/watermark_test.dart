@@ -11,31 +11,15 @@ void main() {
     return Uint8List.fromList(img.encodeJpg(image));
   }
 
-  test('watermark renders standard and compact templates', () {
-    final base = <String, dynamic>{
-      'bytes': samplePhoto(),
-      'enabled': true,
-      'quality': 90,
-      'ratio': 'Asli',
-      'date': '22 Des 2026',
-      'time': '10:00',
-      'latitude': -6.2,
-      'longitude': 106.8,
-      'address': 'Depok, Jawa Barat',
-      'accuracy': 5.0,
-      'altitude': 50.0,
-      'speed': 0.0,
-      'heading': 90.0,
-    };
-
-    final standard = renderGpsWatermark({...base, 'template': 'Standar'});
-    final compact = renderGpsWatermark({...base, 'template': 'Ringkas'});
-
-    expect(img.decodeImage(standard), isNotNull);
-    expect(img.decodeImage(compact), isNotNull);
-    expect(standard, isNotEmpty);
-    expect(compact, isNotEmpty);
-  });
+  Uint8List sampleOverlay({int scale = 1}) {
+    final image = img.Image(
+      width: 120 * scale,
+      height: 40 * scale,
+      numChannels: 4,
+    );
+    img.fill(image, color: img.ColorRgba8(220, 30, 20, 255));
+    return Uint8List.fromList(img.encodePng(image));
+  }
 
   test('watermark applies selected 4:3 crop', () {
     final result = renderGpsWatermark({
@@ -43,11 +27,41 @@ void main() {
       'enabled': false,
       'quality': 90,
       'ratio': '4:3',
-      'template': 'Standar',
     });
-    final decoded = img.decodeImage(result);
+    final decoded = img.decodeImage(result['bytes'] as Uint8List);
 
     expect(decoded, isNotNull);
     expect(decoded!.width / decoded.height, closeTo(4 / 3, 0.01));
+  });
+
+  test('watermark composites the preview overlay at proportional size', () {
+    final result = renderGpsWatermark({
+      'bytes': samplePhoto(),
+      'overlayPng': sampleOverlay(scale: 2),
+      'previewWidth': 600.0,
+      'overlayPixelRatio': 2.0,
+      'overlayLeft': 12.0,
+      'overlayBottom': 14.0,
+      'enabled': true,
+      'quality': 100,
+      'ratio': 'Asli',
+    });
+    final decoded = img.decodeImage(result['bytes'] as Uint8List)!;
+
+    expect(decoded.getPixel(24, 792).r, greaterThan(180));
+    expect(decoded.getPixel(23, 792).r, lessThan(120));
+    expect(decoded.getPixel(24, 791).r, lessThan(120));
+  });
+
+  test('watermark requires a rendered preview overlay when enabled', () {
+    expect(
+      () => renderGpsWatermark({
+        'bytes': samplePhoto(),
+        'enabled': true,
+        'quality': 90,
+        'ratio': 'Asli',
+      }),
+      throwsArgumentError,
+    );
   });
 }

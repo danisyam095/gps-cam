@@ -17,7 +17,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1200), widget.onComplete);
+    _timer = Timer(const Duration(milliseconds: 600), widget.onComplete);
   }
 
   @override
@@ -51,10 +51,19 @@ class _SplashScreenState extends State<SplashScreen> {
                   const SizedBox(height: 22),
                   RichText(
                     text: const TextSpan(
-                      style: TextStyle(fontSize: 42, fontWeight: FontWeight.w800),
+                      style: TextStyle(
+                        fontSize: 42,
+                        fontWeight: FontWeight.w800,
+                      ),
                       children: [
-                        TextSpan(text: 'GPS ', style: TextStyle(color: Colors.white)),
-                        TextSpan(text: 'Cam', style: TextStyle(color: GpsCamColors.lime)),
+                        TextSpan(
+                          text: 'GPS ',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                        TextSpan(
+                          text: 'Cam',
+                          style: TextStyle(color: GpsCamColors.lime),
+                        ),
                       ],
                     ),
                   ),
@@ -76,14 +85,19 @@ class _SplashScreenState extends State<SplashScreen> {
               right: 0,
               child: Column(
                 children: [
-                  Text('Dibuat oleh', style: TextStyle(color: GpsCamColors.white)),
+                  Text(
+                    'Dibuat oleh',
+                    style: TextStyle(color: GpsCamColors.white),
+                  ),
                   SizedBox(height: 4),
-                  Text('Dani Syam',
-                      style: TextStyle(
-                        color: GpsCamColors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
-                      )),
+                  Text(
+                    'Dani Syam',
+                    style: TextStyle(
+                      color: GpsCamColors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -92,7 +106,6 @@ class _SplashScreenState extends State<SplashScreen> {
       ),
     );
   }
-
 }
 
 class _SplashBackdrop extends CustomPainter {
@@ -106,7 +119,14 @@ class _SplashBackdrop extends CustomPainter {
     final topWave = Path()
       ..moveTo(0, 0)
       ..lineTo(width * 0.48, 0)
-      ..cubicTo(width * 0.38, height * 0.08, width * 0.25, height * 0.12, 0, height * 0.22)
+      ..cubicTo(
+        width * 0.38,
+        height * 0.08,
+        width * 0.25,
+        height * 0.12,
+        0,
+        height * 0.22,
+      )
       ..close();
     final topPaint = Paint()
       ..shader = const LinearGradient(
@@ -118,9 +138,23 @@ class _SplashBackdrop extends CustomPainter {
 
     final topShade = Path()
       ..moveTo(0, height * 0.16)
-      ..cubicTo(width * 0.22, height * 0.09, width * 0.44, height * 0.04, width * 0.62, 0)
+      ..cubicTo(
+        width * 0.22,
+        height * 0.09,
+        width * 0.44,
+        height * 0.04,
+        width * 0.62,
+        0,
+      )
       ..lineTo(width * 0.48, 0)
-      ..cubicTo(width * 0.32, height * 0.13, width * 0.14, height * 0.19, 0, height * 0.28)
+      ..cubicTo(
+        width * 0.32,
+        height * 0.13,
+        width * 0.14,
+        height * 0.19,
+        0,
+        height * 0.28,
+      )
       ..close();
     canvas.drawPath(
       topShade,
@@ -131,8 +165,22 @@ class _SplashBackdrop extends CustomPainter {
       ..moveTo(0, height)
       ..lineTo(width, height)
       ..lineTo(width, height * 0.72)
-      ..cubicTo(width * 0.78, height * 0.78, width * 0.58, height * 0.90, width * 0.35, height * 0.91)
-      ..cubicTo(width * 0.22, height * 0.91, width * 0.12, height * 0.94, 0, height)
+      ..cubicTo(
+        width * 0.78,
+        height * 0.78,
+        width * 0.58,
+        height * 0.90,
+        width * 0.35,
+        height * 0.91,
+      )
+      ..cubicTo(
+        width * 0.22,
+        height * 0.91,
+        width * 0.12,
+        height * 0.94,
+        0,
+        height,
+      )
       ..close();
     canvas.drawPath(
       bottomWave,
@@ -146,10 +194,31 @@ class _SplashBackdrop extends CustomPainter {
 
     final bottomShade = Path()
       ..moveTo(0, height * 0.94)
-      ..cubicTo(width * 0.24, height * 0.86, width * 0.52, height * 0.94, width * 0.76, height * 0.85)
-      ..cubicTo(width * 0.86, height * 0.81, width * 0.94, height * 0.76, width, height * 0.74)
+      ..cubicTo(
+        width * 0.24,
+        height * 0.86,
+        width * 0.52,
+        height * 0.94,
+        width * 0.76,
+        height * 0.85,
+      )
+      ..cubicTo(
+        width * 0.86,
+        height * 0.81,
+        width * 0.94,
+        height * 0.76,
+        width,
+        height * 0.74,
+      )
       ..lineTo(width, height * 0.86)
-      ..cubicTo(width * 0.74, height * 0.96, width * 0.45, height * 0.98, width * 0.20, height)
+      ..cubicTo(
+        width * 0.74,
+        height * 0.96,
+        width * 0.45,
+        height * 0.98,
+        width * 0.20,
+        height,
+      )
       ..lineTo(0, height)
       ..close();
     canvas.drawPath(

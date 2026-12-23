@@ -63,20 +63,27 @@ class LocationService {
 
     final position = await Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.best,
-        timeLimit: Duration(seconds: 18),
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 12),
       ),
     );
 
     var address = _lastAddress ?? 'Alamat belum tersedia';
-    final moved = _lastLat == null || _lastLon == null ||
-        Geolocator.distanceBetween(_lastLat!, _lastLon!, position.latitude, position.longitude) > 60;
+    final moved =
+        _lastLat == null ||
+        _lastLon == null ||
+        Geolocator.distanceBetween(
+              _lastLat!,
+              _lastLon!,
+              position.latitude,
+              position.longitude,
+            ) >
+            60;
     if (reverseGeocode && moved) {
       try {
-        final marks = await _geocoding.placemarkFromCoordinates(
-          position.latitude,
-          position.longitude,
-        ).timeout(const Duration(seconds: 8));
+        final marks = await _geocoding
+            .placemarkFromCoordinates(position.latitude, position.longitude)
+            .timeout(const Duration(seconds: 8));
         if (marks.isNotEmpty) {
           address = _formatAddress(marks.first);
           _lastLat = position.latitude;

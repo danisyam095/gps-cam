@@ -8,7 +8,10 @@ import '../models/photo_record.dart';
 import '../services/photo_repository.dart';
 import '../theme.dart';
 
-const _mapsConfigured = bool.fromEnvironment('MAPS_API_KEY_CONFIGURED', defaultValue: false);
+const _mapsConfigured = bool.fromEnvironment(
+  'MAPS_API_KEY_CONFIGURED',
+  defaultValue: false,
+);
 
 class PhotoDetailScreen extends StatefulWidget {
   const PhotoDetailScreen({super.key, required this.photoId});
@@ -28,9 +31,19 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
   String _date(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')} ${_month(d.month)} ${d.year}';
   String _month(int month) => const [
-        'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-        'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
-      ][month - 1];
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ][month - 1];
   String _time(DateTime d) =>
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
@@ -40,17 +53,21 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
   }
 
   Future<void> _share(PhotoRecord photo) async {
-    await SharePlus.instance.share(ShareParams(
-      files: [XFile(photo.path)],
-      text: 'GPS Cam · ${photo.address}',
-    ));
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(photo.path)],
+        text: 'GPS Cam · ${photo.address}',
+      ),
+    );
   }
 
   Future<void> _copyLocation(PhotoRecord photo) async {
     if (!photo.hasLocation) return;
-    await Clipboard.setData(ClipboardData(
-      text: '${photo.latitude}, ${photo.longitude}\n${photo.address}',
-    ));
+    await Clipboard.setData(
+      ClipboardData(
+        text: '${photo.latitude}, ${photo.longitude}\n${photo.address}',
+      ),
+    );
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Koordinat dan alamat disalin.')),
@@ -58,48 +75,34 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
     }
   }
 
-  Future<void> _directions(PhotoRecord photo) async {
+  Future<void> _openMap(PhotoRecord photo) async {
     if (!photo.hasLocation) return;
-    final mode = await showModalBottomSheet<String>(
+    final uri = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': '${photo.latitude},${photo.longitude}',
+    });
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Peta tidak dapat dibuka.')));
+    }
+  }
+
+  Future<void> _showInfo(PhotoRecord photo) async {
+    await showModalBottomSheet<void>(
       context: context,
       backgroundColor: GpsCamColors.surface,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(
-              title: Text('Petunjuk arah', style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text('Rute akan dibuka di Google Maps.'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.two_wheeler),
-              title: const Text('Sepeda motor'),
-              onTap: () => Navigator.pop(context, 'two-wheeler'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.directions_car_outlined),
-              title: const Text('Mobil'),
-              onTap: () => Navigator.pop(context, 'driving'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.directions_walk),
-              title: const Text('Jalan kaki'),
-              onTap: () => Navigator.pop(context, 'walking'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.directions_transit),
-              title: const Text('Transportasi umum'),
-              onTap: () => Navigator.pop(context, 'transit'),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [_locationCard(photo), _detailsCard(photo)],
+          ),
         ),
       ),
     );
-    if (mode == null) return;
-    final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=${photo.latitude},${photo.longitude}&travelmode=$mode&dir_action=navigate',
-    );
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _delete(PhotoRecord photo) async {
@@ -111,8 +114,14 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
           'Foto akan dihapus dari penyimpanan GPS Cam. Salinan di galeri perangkat mungkin tetap ada.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Hapus')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
         ],
       ),
     );
@@ -126,7 +135,10 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
   Widget build(BuildContext context) {
     final photo = _photo;
     if (photo == null) {
-      return Scaffold(appBar: AppBar(), body: const Center(child: Text('Foto tidak ditemukan.')));
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: Text('Foto tidak ditemukan.')),
+      );
     }
     return Scaffold(
       body: SafeArea(
@@ -136,48 +148,94 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
               child: Row(
                 children: [
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back)),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back),
+                  ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('GPS Cam', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                        Text('${_date(photo.capturedAt)} · ${_time(photo.capturedAt)}',
-                            style: const TextStyle(color: GpsCamColors.muted, fontSize: 11)),
+                        const Text(
+                          'GPS Cam',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '${_date(photo.capturedAt)} · ${_time(photo.capturedAt)}',
+                          style: const TextStyle(
+                            color: GpsCamColors.muted,
+                            fontSize: 11,
+                          ),
+                        ),
                       ],
                     ),
                   ),
                   IconButton(
                     onPressed: () => _favorite(photo),
-                    icon: Icon(photo.isFavorite ? Icons.favorite : Icons.favorite_border,
-                        color: photo.isFavorite ? GpsCamColors.lime : null),
+                    icon: Icon(
+                      photo.isFavorite ? Icons.favorite : Icons.favorite_border,
+                      color: photo.isFavorite ? GpsCamColors.lime : null,
+                    ),
                   ),
-                  IconButton(onPressed: () => _share(photo), icon: const Icon(Icons.share_outlined)),
+                  IconButton(
+                    onPressed: () => _share(photo),
+                    icon: const Icon(Icons.share_outlined),
+                  ),
                   PopupMenuButton<String>(
                     onSelected: (value) {
-                      if (value == 'delete') _delete(photo);
-                      if (value == 'copy') _copyLocation(photo);
+                      switch (value) {
+                        case 'copy':
+                          _copyLocation(photo);
+                        case 'map':
+                          _openMap(photo);
+                        case 'info':
+                          _showInfo(photo);
+                        case 'delete':
+                          _delete(photo);
+                      }
                     },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'copy', child: Text('Salin lokasi')),
-                      PopupMenuItem(value: 'delete', child: Text('Hapus foto')),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'copy',
+                        enabled: photo.hasLocation,
+                        child: const Text('Salin lokasi'),
+                      ),
+                      PopupMenuItem(
+                        value: 'map',
+                        enabled: photo.hasLocation,
+                        child: const Text('Lihat peta'),
+                      ),
+                      const PopupMenuItem(value: 'info', child: Text('Info')),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Hapus foto'),
+                      ),
                     ],
                   ),
                 ],
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    InteractiveViewer(
-                      minScale: 0.8,
-                      maxScale: 4,
-                      child: Image.file(File(photo.path), width: double.infinity, fit: BoxFit.contain),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => InteractiveViewer(
+                    minScale: 0.8,
+                    maxScale: 4,
+                    child: SizedBox(
+                      width: constraints.maxWidth,
+                      height: constraints.maxHeight,
+                      child: Image.file(
+                        File(photo.path),
+                        fit: BoxFit.contain,
+                        cacheWidth: 1600,
+                        cacheHeight: 1600,
+                      ),
                     ),
-                    _locationCard(photo),
-                    _detailsCard(photo),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -189,63 +247,63 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
   }
 
   Widget _locationCard(PhotoRecord photo) => Container(
-        margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: GpsCamColors.surface,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: GpsCamColors.surface,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
           children: [
-            const Row(
-              children: [
-                Icon(Icons.location_on, color: GpsCamColors.lime),
-                SizedBox(width: 8),
-                Text(
-                  'Lokasi Pengambilan',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        photo.hasLocation
-                            ? '${photo.latitude!.toStringAsFixed(6)}, ${photo.longitude!.toStringAsFixed(6)}'
-                            : 'GPS tidak tersedia saat foto diambil',
-                        style: const TextStyle(
-                          color: GpsCamColors.lime,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(photo.address, style: const TextStyle(height: 1.35)),
-                      if (photo.accuracy != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          'Akurasi GPS: ±${photo.accuracy!.toStringAsFixed(0)} m',
-                          style: const TextStyle(color: GpsCamColors.lime),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (photo.hasLocation) ...[
-                  const SizedBox(width: 10),
-                  _mapPreview(photo),
-                ],
-              ],
+            Icon(Icons.location_on, color: GpsCamColors.lime),
+            SizedBox(width: 8),
+            Text(
+              'Lokasi Pengambilan',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
             ),
           ],
         ),
-      );
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    photo.hasLocation
+                        ? '${photo.latitude!.toStringAsFixed(6)}, ${photo.longitude!.toStringAsFixed(6)}'
+                        : 'GPS tidak tersedia saat foto diambil',
+                    style: const TextStyle(
+                      color: GpsCamColors.lime,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(photo.address, style: const TextStyle(height: 1.35)),
+                  if (photo.accuracy != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Akurasi GPS: ±${photo.accuracy!.toStringAsFixed(0)} m',
+                      style: const TextStyle(color: GpsCamColors.lime),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (photo.hasLocation) ...[
+              const SizedBox(width: 10),
+              _mapPreview(photo),
+            ],
+          ],
+        ),
+      ],
+    ),
+  );
 
   Widget _mapPreview(PhotoRecord photo) {
     if (!_mapsConfigured) {
@@ -256,7 +314,11 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
           color: const Color(0xFF102A20),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: const Icon(Icons.map_outlined, color: GpsCamColors.lime, size: 30),
+        child: const Icon(
+          Icons.map_outlined,
+          color: GpsCamColors.lime,
+          size: 30,
+        ),
       );
     }
 
@@ -292,78 +354,132 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
   }
 
   Widget _detailsCard(PhotoRecord photo) => Container(
-        margin: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: GpsCamColors.surface, borderRadius: BorderRadius.circular(18)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    margin: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: GpsCamColors.surface,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
           children: [
-            const Row(
-              children: [
-                Icon(Icons.image_outlined, color: GpsCamColors.lime),
-                SizedBox(width: 8),
-                Text('Detail Foto', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-              ],
+            Icon(Icons.image_outlined, color: GpsCamColors.lime),
+            SizedBox(width: 8),
+            Text(
+              'Detail Foto',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
             ),
-            const SizedBox(height: 12),
-            _detailRow('Nama file', photo.path.split(Platform.pathSeparator).last),
-            _detailRow('Tanggal', '${_date(photo.capturedAt)} · ${_time(photo.capturedAt)}'),
-            _detailRow('Resolusi', '${photo.width} × ${photo.height}'),
-            _detailRow('Ukuran', '${(photo.bytes / (1024 * 1024)).toStringAsFixed(2)} MB'),
-            _detailRow('Format', 'JPEG'),
-            _detailRow('Perangkat', photo.device),
           ],
         ),
-      );
+        const SizedBox(height: 12),
+        _detailRow('Nama file', photo.path.split(Platform.pathSeparator).last),
+        _detailRow(
+          'Tanggal',
+          '${_date(photo.capturedAt)} · ${_time(photo.capturedAt)}',
+        ),
+        _detailRow('Resolusi', '${photo.width} × ${photo.height}'),
+        _detailRow(
+          'Ukuran',
+          '${(photo.bytes / (1024 * 1024)).toStringAsFixed(2)} MB',
+        ),
+        _detailRow('Format', 'JPEG'),
+        _detailRow('Perangkat', photo.device),
+      ],
+    ),
+  );
 
   Widget _detailRow(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(width: 90,
-                child: Text(label, style: const TextStyle(color: GpsCamColors.muted))),
-            Expanded(child: Text(value, textAlign: TextAlign.end)),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 90,
+          child: Text(label, style: const TextStyle(color: GpsCamColors.muted)),
         ),
-      );
+        Expanded(child: Text(value, textAlign: TextAlign.end)),
+      ],
+    ),
+  );
 
   Widget _actions(PhotoRecord photo) => Container(
-        padding: const EdgeInsets.fromLTRB(8, 9, 8, 12),
-        decoration: const BoxDecoration(
-          color: GpsCamColors.surface,
-          border: Border(top: BorderSide(color: GpsCamColors.line)),
+    padding: const EdgeInsets.fromLTRB(6, 8, 6, 10),
+    decoration: const BoxDecoration(
+      color: GpsCamColors.surface,
+      border: Border(top: BorderSide(color: GpsCamColors.line)),
+    ),
+    child: Row(
+      children: [
+        _Action(
+          icon: Icons.copy,
+          label: 'Salin Lokasi',
+          enabled: photo.hasLocation,
+          onTap: () => _copyLocation(photo),
         ),
-        child: Row(
-          children: [
-            _Action(icon: Icons.copy, label: 'Salin Lokasi', onTap: () => _copyLocation(photo)),
-            _Action(icon: Icons.map_outlined, label: 'Lihat Peta', onTap: () => _directions(photo)),
-            _Action(icon: Icons.delete_outline, label: 'Hapus', onTap: () => _delete(photo)),
-          ],
+        _Action(
+          icon: Icons.map_outlined,
+          label: 'Lihat Peta',
+          enabled: photo.hasLocation,
+          onTap: () => _openMap(photo),
         ),
-      );
+        _Action(
+          icon: Icons.info_outline,
+          label: 'Info',
+          onTap: () => _showInfo(photo),
+        ),
+        _Action(
+          icon: Icons.delete_outline,
+          label: 'Hapus',
+          iconColor: GpsCamColors.danger,
+          onTap: () => _delete(photo),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Action extends StatelessWidget {
-  const _Action({required this.icon, required this.label, required this.onTap});
+  const _Action({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.enabled = true,
+    this.iconColor,
+  });
+
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final bool enabled;
+  final Color? iconColor;
+
   @override
-  Widget build(BuildContext context) => Expanded(
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 23),
-                const SizedBox(height: 5),
-                Text(label, style: const TextStyle(fontSize: 11)),
-              ],
-            ),
+  Widget build(BuildContext context) {
+    final color = enabled
+        ? (iconColor ?? GpsCamColors.white)
+        : GpsCamColors.muted;
+    return Expanded(
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 21, color: color),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: color, fontSize: 10),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    );
+  }
 }
