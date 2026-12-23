@@ -51,7 +51,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
           photo.capturedAt.month == now.month &&
           photo.capturedAt.day == now.day).toList();
     }
-    if (_search.text.trim().isNotEmpty) {
+    if (_searching && _search.text.trim().isNotEmpty) {
       final query = _search.text.toLowerCase();
       list = list.where((photo) =>
           photo.address.toLowerCase().contains(query) ||
@@ -198,7 +198,10 @@ class _GalleryScreenState extends State<GalleryScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                onPressed: () => setState(() => _searching = !_searching),
+                onPressed: () => setState(() {
+                  _searching = !_searching;
+                  if (!_searching) _search.clear();
+                }),
                 icon: const Icon(Icons.search_rounded),
               ),
               IconButton(
