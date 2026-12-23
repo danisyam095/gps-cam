@@ -62,7 +62,7 @@ jobs:
               raise SystemExit("android/app/build.gradle.kts tidak ditemukan; periksa template Flutter Android.")
 
           source = path.read_text()
-          if "signingConfigs" not in source:
+          if re.search(r"\\bsigningConfigs\\s*\\{", source) is None:
               signing = '''
               signingConfigs {
                   create("release") {
