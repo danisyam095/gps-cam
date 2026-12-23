@@ -27,7 +27,7 @@ class AppPreferences {
   bool get saveToGallery => prefs.getBool('saveToGallery') ?? true;
   int get jpegQuality => prefs.getInt('jpegQuality') ?? 92;
   int get minAccuracy => prefs.getInt('minAccuracy') ?? 20;
-  String get defaultRatio => prefs.getString('defaultRatio') ?? 'Asli';
+  String get defaultRatio => prefs.getString('defaultRatio') ?? '4:3';
   String get overlayTemplate {
     final value = prefs.getString('overlayTemplate') ?? 'Standar';
     return overlayTemplates.contains(value) ? value : 'Standar';
