@@ -654,7 +654,7 @@ class _LocationOverlay extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final scale = (constraints.maxWidth / 360).clamp(0.82, 1.16);
+        final scale = (constraints.maxWidth / 360).clamp(0.82, 1.16).toDouble();
         final title = minimal
             ? 'GPS CAM · $stamp'
             : coordinateFocus
