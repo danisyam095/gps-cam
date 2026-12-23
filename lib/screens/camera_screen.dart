@@ -172,11 +172,13 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   }
 
   Future<void> _setFlash(FlashMode mode) async {
-    setState(() => _flashMode = mode);
+    final previous = _flashMode;
     try {
       await _camera?.setFlashMode(mode);
+      if (mounted) setState(() => _flashMode = mode);
     } catch (_) {
       if (mounted) {
+        setState(() => _flashMode = previous);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Flash tidak didukung kamera ini.')),
         );
