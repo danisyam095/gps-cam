@@ -454,40 +454,60 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   }
 
   Widget _toolbar() {
+    Widget separator() => Container(
+      width: 1,
+      height: 25,
+      color: GpsCamColors.line.withValues(alpha: 0.85),
+    );
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xDD00180F),
-        borderRadius: BorderRadius.circular(30),
+        color: const Color(0xE600180F),
+        borderRadius: BorderRadius.circular(32),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _ToolButton(
-            icon: _flashMode == FlashMode.off
-                ? Icons.flash_off_rounded
-                : _flashMode == FlashMode.always
-                    ? Icons.flash_on_rounded
-                    : Icons.flash_auto_rounded,
-            label: 'Flash',
-            onTap: _showFlashMenu,
+          Expanded(
+            child: _ToolButton(
+              icon: _flashMode == FlashMode.off
+                  ? Icons.flash_off_rounded
+                  : _flashMode == FlashMode.always
+                      ? Icons.flash_on_rounded
+                      : Icons.flash_auto_rounded,
+              label: _flashMode == FlashMode.auto
+                  ? 'A'
+                  : _flashMode == FlashMode.always
+                      ? 'On'
+                      : 'Off',
+              onTap: _showFlashMenu,
+            ),
           ),
-          _ToolButton(
-            icon: Icons.timer_outlined,
-            label: _timerSeconds == 0 ? 'Off' : '${_timerSeconds}s',
-            onTap: () => setState(() {
-              _timerSeconds = _timerSeconds == 0 ? 3 : _timerSeconds == 3 ? 10 : 0;
-            }),
+          separator(),
+          Expanded(
+            child: _ToolButton(
+              icon: Icons.timer_outlined,
+              label: _timerSeconds == 0 ? 'Off' : '${_timerSeconds}s',
+              onTap: () => setState(() {
+                _timerSeconds = _timerSeconds == 0 ? 3 : _timerSeconds == 3 ? 10 : 0;
+              }),
+            ),
           ),
-          _ToolButton(
-            icon: Icons.grid_4x4_rounded,
-            label: _showGrid ? 'Grid' : 'Grid off',
-            onTap: () => setState(() => _showGrid = !_showGrid),
+          separator(),
+          Expanded(
+            child: _ToolButton(
+              icon: Icons.grid_4x4_rounded,
+              label: '',
+              onTap: () => setState(() => _showGrid = !_showGrid),
+            ),
           ),
-          _ToolButton(
-            icon: Icons.aspect_ratio_rounded,
-            label: _ratio,
-            onTap: _showRatioMenu,
+          separator(),
+          Expanded(
+            child: _ToolButton(
+              icon: Icons.aspect_ratio_rounded,
+              label: _ratio == 'Asli' ? 'Auto' : _ratio,
+              onTap: _showRatioMenu,
+            ),
           ),
         ],
       ),
@@ -565,18 +585,29 @@ class _ToolButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+
   @override
   Widget build(BuildContext context) => InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          child: Column(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 23, color: GpsCamColors.white),
-              const SizedBox(height: 2),
-              Text(label, style: const TextStyle(color: GpsCamColors.white, fontSize: 10)),
+              Icon(icon, size: 22, color: GpsCamColors.white),
+              if (label.isNotEmpty) ...[
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: GpsCamColors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -620,74 +651,154 @@ class _LocationOverlay extends StatelessWidget {
     final coordinateFocus = template == 'Koordinat';
     final report = template == 'Laporan';
     final compact = template == 'Ringkas' || minimal || coordinateFocus;
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final scale = (constraints.maxWidth / 360).clamp(0.85, 1.2);
+        final scale = (constraints.maxWidth / 360).clamp(0.82, 1.16);
+        final title = minimal
+            ? 'GPS CAM · $stamp'
+            : coordinateFocus
+                ? 'KOORDINAT LOKASI'
+                : report
+                    ? 'LAPORAN LOKASI'
+                    : 'GPS Cam';
+
         return Container(
-          padding: EdgeInsets.all(8 * scale),
+          padding: EdgeInsets.all(10 * scale),
           decoration: BoxDecoration(
-            color: const Color(0xDA00180F),
-            borderRadius: BorderRadius.circular(12 * scale),
+            color: const Color(0xE600180F),
+            borderRadius: BorderRadius.circular(17 * scale),
             border: Border.all(
               color: coordinateFocus ? GpsCamColors.lime : GpsCamColors.line,
               width: coordinateFocus ? 1.2 : 0.7,
             ),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(children: [
-                Icon(Icons.camera_alt_rounded, color: GpsCamColors.lime, size: 14 * scale),
-                SizedBox(width: 5 * scale),
-                Expanded(child: Text(
-                  minimal ? 'GPS CAM · $stamp' : coordinateFocus
-                    ? 'KOORDINAT LOKASI' : report ? 'LAPORAN LOKASI' : 'GPS Cam',
-                  style: TextStyle(color: GpsCamColors.white,
-                    fontWeight: FontWeight.w800, fontSize: 10 * scale),
-                )),
-                if (!minimal && !coordinateFocus)
-                  Text(report ? 'DATA LAPANGAN · $stamp' : 'Foto: $stamp',
-                    style: TextStyle(fontSize: 8 * scale, color: GpsCamColors.white)),
-              ]),
-              SizedBox(height: 5 * scale),
-              if (coordinateFocus)
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 5 * scale, vertical: 4 * scale),
-                  decoration: BoxDecoration(
-                    color: GpsCamColors.lime.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(5 * scale),
+              Row(
+                children: [
+                  Container(
+                    width: 22 * scale,
+                    height: 22 * scale,
+                    decoration: const BoxDecoration(
+                      color: GpsCamColors.lime,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.camera_alt_rounded,
+                        color: GpsCamColors.background, size: 13 * scale),
                   ),
-                  child: _coordinateText(scale),
-                )
-              else
-                _coordinateText(scale),
+                  SizedBox(width: 7 * scale),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: GpsCamColors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 10 * scale,
+                      ),
+                    ),
+                  ),
+                  if (!minimal && !coordinateFocus)
+                    Text(
+                      report ? 'DATA LAPANGAN · $stamp' : 'Foto: $stamp',
+                      style: TextStyle(color: GpsCamColors.white, fontSize: 8 * scale),
+                    ),
+                ],
+              ),
+              SizedBox(height: 7 * scale),
+              Divider(height: 1 * scale, color: GpsCamColors.line),
+              SizedBox(height: 7 * scale),
+              Row(
+                children: [
+                  Icon(Icons.location_on_rounded,
+                      color: GpsCamColors.lime, size: 17 * scale),
+                  SizedBox(width: 7 * scale),
+                  Expanded(
+                    child: Text(
+                      '${snapshot.latitude.toStringAsFixed(6)}, ${snapshot.longitude.toStringAsFixed(6)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: GpsCamColors.lime,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11 * scale,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               if (!minimal) ...[
-                SizedBox(height: 4 * scale),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(Icons.map_outlined, color: GpsCamColors.white, size: 13 * scale),
-                  SizedBox(width: 6 * scale),
-                  Expanded(child: Text(snapshot.address,
-                    softWrap: true,
-                    style: TextStyle(color: GpsCamColors.white,
-                      fontSize: 9 * scale, height: 1.15))),
-                ]),
+                SizedBox(height: 5 * scale),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.map_outlined,
+                        color: GpsCamColors.white, size: 16 * scale),
+                    SizedBox(width: 8 * scale),
+                    Expanded(
+                      child: Text(
+                        snapshot.address,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: GpsCamColors.white,
+                          fontSize: 9 * scale,
+                          height: 1.18,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
               if (coordinateFocus) ...[
-                SizedBox(height: 5 * scale),
-                Text('AKURASI ±${snapshot.accuracy.toStringAsFixed(0)} m',
-                  style: TextStyle(color: GpsCamColors.lime,
-                    fontWeight: FontWeight.w800, fontSize: 9 * scale)),
+                SizedBox(height: 6 * scale),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'AKURASI ±${snapshot.accuracy.toStringAsFixed(0)} m',
+                    style: TextStyle(
+                      color: GpsCamColors.lime,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 9 * scale,
+                    ),
+                  ),
+                ),
               ],
               if (!compact) ...[
-                SizedBox(height: 5 * scale),
-                Divider(height: 8 * scale, color: GpsCamColors.line),
-                Row(children: [
-                  _Metric(label: 'Akurasi', value: '±${snapshot.accuracy.toStringAsFixed(0)} m'),
-                  _Metric(label: 'Ketinggian', value: '${snapshot.altitude.toStringAsFixed(0)} m'),
-                  _Metric(label: 'Kecepatan', value: '${(snapshot.speed * 3.6).toStringAsFixed(0)} km/h'),
-                  _Metric(label: 'Arah', value: _directionLabel(snapshot.heading)),
-                ]),
+                SizedBox(height: 7 * scale),
+                Divider(height: 1 * scale, color: GpsCamColors.line),
+                SizedBox(height: 7 * scale),
+                Row(
+                  children: [
+                    _Metric(
+                      icon: Icons.gps_fixed_rounded,
+                      label: 'Akurasi',
+                      value: '±${snapshot.accuracy.toStringAsFixed(0)} m',
+                      scale: scale,
+                    ),
+                    _Metric(
+                      icon: Icons.landscape_rounded,
+                      label: 'Ketinggian',
+                      value: '${snapshot.altitude.toStringAsFixed(0)} m',
+                      scale: scale,
+                    ),
+                    _Metric(
+                      icon: Icons.speed_rounded,
+                      label: 'Kecepatan',
+                      value: '${(snapshot.speed * 3.6).toStringAsFixed(0)} km/h',
+                      scale: scale,
+                    ),
+                    _Metric(
+                      icon: Icons.explore_outlined,
+                      label: 'Arah',
+                      value: _directionLabel(snapshot.heading),
+                      scale: scale,
+                    ),
+                  ],
+                ),
               ],
             ],
           ),
@@ -695,18 +806,6 @@ class _LocationOverlay extends StatelessWidget {
       },
     );
   }
-
-  Widget _coordinateText(double scale) => Row(children: [
-    Icon(Icons.location_on, color: GpsCamColors.lime, size: 14 * scale),
-    SizedBox(width: 5 * scale),
-    Expanded(child: Text(
-      '${snapshot.latitude.toStringAsFixed(6)}, ${snapshot.longitude.toStringAsFixed(6)}',
-      style: TextStyle(color: GpsCamColors.lime,
-        fontWeight: FontWeight.w800, fontSize: coordinateScale(scale)),
-    )),
-  ]);
-
-  double coordinateScale(double scale) => template == 'Koordinat' ? 11 * scale : 10 * scale;
 }
 
 String _directionLabel(double heading) {
@@ -717,20 +816,54 @@ String _directionLabel(double heading) {
 }
 
 class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value});
+  const _Metric({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.scale,
+  });
+
+  final IconData icon;
   final String label;
   final String value;
+  final double scale;
+
   @override
   Widget build(BuildContext context) => Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(color: GpsCamColors.muted, fontSize: 9)),
-            const SizedBox(height: 2),
-            Text(value,
+            Row(
+              children: [
+                Icon(icon, color: GpsCamColors.white, size: 13 * scale),
+                SizedBox(width: 4 * scale),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: GpsCamColors.white,
+                      fontSize: 8 * scale,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 3 * scale),
+            Padding(
+              padding: EdgeInsets.only(left: 17 * scale),
+              child: Text(
+                value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: GpsCamColors.lime, fontSize: 11, fontWeight: FontWeight.w800)),
+                style: TextStyle(
+                  color: GpsCamColors.lime,
+                  fontSize: 10.5 * scale,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
           ],
         ),
       );
