@@ -68,9 +68,11 @@ class LocationService {
       ),
     );
 
-    var address = _lastAddress ?? 'Alamat belum tersedia';
     final moved = _lastLat == null || _lastLon == null ||
         Geolocator.distanceBetween(_lastLat!, _lastLon!, position.latitude, position.longitude) > 60;
+    var address = moved
+        ? 'Alamat belum diperbarui'
+        : (_lastAddress ?? 'Alamat belum tersedia');
     if (reverseGeocode && moved) {
       try {
         final marks = await _geocoding.placemarkFromCoordinates(
