@@ -270,7 +270,7 @@ void _drawGpsPanel(img.Image photo, Map<String, dynamic> args) {
 
 void _drawPin(img.Image image, int x, int y, int radius, img.Color color) {
   img.fillCircle(image, x: x, y: y - radius ~/ 3, radius: radius, color: color, antialias: true);
-  img.fillCircle(image, x: x, y: y - radius ~/ 3, radius: (radius ~/ 3).clamp(2, radius), color: img.ColorRgb8(0, 28, 15), antialias: true);
+  img.fillCircle(image, x: x, y: y - radius ~/ 3, radius: (radius ~/ 3).clamp(2, radius).toInt(), color: img.ColorRgb8(0, 28, 15), antialias: true);
   img.drawLine(image, x1: x - radius + 1, y1: y + radius ~/ 3,
       x2: x, y2: y + radius + 2, color: color, thickness: math.max(1, radius ~/ 3), antialias: true);
   img.drawLine(image, x1: x + radius - 1, y1: y + radius ~/ 3,
@@ -298,7 +298,7 @@ void _drawMetricIcon(img.Image image, int type, int x, int y, int r, img.Color c
   final thin = math.max(1, r ~/ 5);
   if (type == 0) {
     img.drawCircle(image, x: x, y: y, radius: r, color: color, antialias: true);
-    img.drawCircle(image, x: x, y: y, radius: (r * 0.48).round().clamp(2, r), color: color, antialias: true);
+    img.drawCircle(image, x: x, y: y, radius: (r * 0.48).round().clamp(2, r).toInt(), color: color, antialias: true);
     img.drawLine(image, x1: x - r - thin, y1: y, x2: x + r + thin, y2: y, color: color, thickness: thin, antialias: true);
     img.drawLine(image, x1: x, y1: y - r - thin, x2: x, y2: y + r + thin, color: color, thickness: thin, antialias: true);
   } else if (type == 1) {
