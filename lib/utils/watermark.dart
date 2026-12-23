@@ -97,7 +97,6 @@ void _drawGpsPanel(img.Image photo, Map<String, dynamic> args) {
   final panel = img.ColorRgba8(0, 18, 10, 222);
   final lime = img.ColorRgb8(184, 242, 0);
   final white = img.ColorRgb8(246, 248, 244);
-  final muted = img.ColorRgb8(190, 202, 193);
   final divider = img.ColorRgba8(202, 218, 207, 145);
 
   img.fillRect(
