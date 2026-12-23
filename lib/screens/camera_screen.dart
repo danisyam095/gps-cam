@@ -282,6 +282,8 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
           ? null
           : capturedAt.difference(_locationUpdatedAt!);
       if (snapshot == null || locationAge == null || locationAge > const Duration(seconds: 60)) {
+        // Never attach an expired fix if a fresh location request fails.
+        snapshot = null;
         try {
           snapshot = await LocationService.instance
               .current(reverseGeocode: false)
@@ -296,11 +298,6 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       final time = _timeLabel(capturedAt);
       final prefs = AppPreferences.instance;
       final input = await rawFile.readAsBytes();
-      // The camera plugin writes a temporary capture file; the repository keeps
-      // the processed copy, so remove the temporary file to avoid storage leaks.
-      try {
-        await File(rawFile.path).delete();
-      } catch (_) {}
       final rendered = await compute(renderGpsWatermark, {
         'bytes': input,
         'ratio': _ratio,
@@ -344,6 +341,10 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         device: _deviceName,
       );
       await PhotoRepository.instance.add(photo);
+      // Remove the raw camera file only after the processed photo is safely indexed.
+      try {
+        await File(rawFile.path).delete();
+      } catch (_) {}
 
       var message = snapshot == null
           ? 'Foto tersimpan. Data GPS belum tersedia.'
