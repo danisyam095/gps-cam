@@ -39,7 +39,7 @@ The bootstrap script generates the Android runner and applies the app manifest, 
 
 ## GitHub CI and APK size target
 
-Pull requests run Flutter analysis, tests, a debug build, and an optimized per-ABI release build. CI checks that the ARM64 APK is below **30,000,000 bytes (30 MB)** and uploads the APK as a workflow artifact when every step passes.
+Pull requests run Flutter analysis, tests, and an optimized ARM64 release build. CI checks that the APK is below **30,000,000 bytes (30 MB)** and uploads it as a workflow artifact when every step passes. This CI artifact is for build verification; the signed GitHub Release workflow produces distributable APKs.
 
 ## Signed GitHub Release
 
