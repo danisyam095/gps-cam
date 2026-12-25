@@ -293,16 +293,7 @@ class _CameraScreenState extends State<CameraScreen>
       if (_timerSeconds > 0) {
         await Future<void>.delayed(Duration(seconds: _timerSeconds));
       }
-      LocationSnapshot? snapshot;
-      try {
-        snapshot = await LocationService.instance.current();
-      } on TimeoutException {
-        // Keep capture available when the device cannot obtain a GPS fix in time.
-        snapshot = null;
-      } catch (_) {
-        // Location is optional for a photo; ask before capturing without GPS.
-        snapshot = null;
-      }
+      final snapshot = _location;
       if (!mounted) return;
       if (snapshot == null && !await _confirmWithoutGps()) return;
 
@@ -377,22 +368,10 @@ class _CameraScreenState extends State<CameraScreen>
       );
       await PhotoRepository.instance.add(photo);
 
-      var message = 'Foto tersimpan di GPS Cam.';
-      if (prefs.saveToGallery) {
-        try {
-          await Gal.putImage(path, album: 'GPS Cam');
-          message = 'Foto tersimpan di GPS Cam dan galeri perangkat.';
-        } on GalException catch (error) {
-          message =
-              'Foto tersimpan di GPS Cam. Galeri perangkat: ${error.type.message}';
-        } catch (_) {
-          message =
-              'Foto tersimpan di GPS Cam, tetapi gagal disalin ke galeri perangkat.';
-        }
-      }
       if (!mounted) return;
       setState(() => _latest = photo);
-      _showCameraNotice(message);
+      _showCameraNotice('Foto tersimpan di GPS Cam.');
+      if (prefs.saveToGallery) unawaited(_saveToGallery(path));
     } on CameraException catch (error) {
       _showCameraNotice(
         'Gagal mengambil foto: ${error.description ?? error.code}',
@@ -407,6 +386,22 @@ class _CameraScreenState extends State<CameraScreen>
           _overlayCapturedAt = null;
         });
       }
+    }
+  }
+
+  Future<void> _saveToGallery(String path) async {
+    try {
+      await Gal.putImage(path, album: 'GPS Cam');
+    } on GalException catch (error) {
+      _showCameraNotice(
+        'Foto tersimpan di GPS Cam. Galeri perangkat: ${error.type.message}',
+        isError: true,
+      );
+    } catch (error) {
+      _showCameraNotice(
+        'Foto tersimpan di GPS Cam, tetapi gagal disalin ke galeri perangkat: $error',
+        isError: true,
+      );
     }
   }
 
@@ -704,7 +699,6 @@ class _CameraScreenState extends State<CameraScreen>
                         File(_latest!.path),
                         fit: BoxFit.cover,
                         cacheWidth: 180,
-                        cacheHeight: 180,
                       ),
                     ),
             ),

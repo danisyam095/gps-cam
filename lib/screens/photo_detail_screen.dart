@@ -232,7 +232,6 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
                         File(photo.path),
                         fit: BoxFit.contain,
                         cacheWidth: 1600,
-                        cacheHeight: 1600,
                       ),
                     ),
                   ),

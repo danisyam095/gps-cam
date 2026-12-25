@@ -360,7 +360,6 @@ class _GalleryScreenState extends State<GalleryScreen> {
                                     File(photo.path),
                                     fit: BoxFit.cover,
                                     cacheWidth: 300,
-                                    cacheHeight: 300,
                                   ),
                                 ),
                                 if (photo.isFavorite)
