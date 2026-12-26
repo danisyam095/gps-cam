@@ -12,7 +12,6 @@ A lightweight Android-first GPS camera built with Flutter. The interface follows
 - GPS coordinates, reverse-geocoded address, accuracy, altitude, speed, compass heading, date, and time are stamped onto captured photos.
 - Photos and metadata are stored locally; the stamped photo is also saved to the device photo gallery when permission is granted.
 - Four-column gallery, date sections, favorites, photo detail, sharing, copying coordinates, and deletion.
-- Google Maps photo pins and external turn-by-turn directions to an immutable photo coordinate.
 - Dark green and lime interface; splash screen credits Dani Syam.
 - MIT license.
 
@@ -20,24 +19,7 @@ A lightweight Android-first GPS camera built with Flutter. The interface follows
 
 The app adapts its layout to device dimensions and uses the camera resolutions exposed by the device. Camera lens count, flash, GPS quality, compass sensors, and available camera resolutions vary by phone; unavailable hardware is handled without assuming that every device has the same capabilities.
 
-The current Google Maps Flutter plugin requires Android API 24 (Android 7.0) or newer. Therefore this release targets Android 7.0+ devices. Support for older Android versions is not claimed.
-
-## Google Maps API key
-
-Google Maps requires an API key owned by the app publisher.
-
-1. Create a Google Cloud project and enable **Maps SDK for Android**.
-2. Create an Android-restricted API key for the app id `com.danisyam095.gps_cam`.
-3. Add the key as a GitHub Actions repository secret named `GOOGLE_MAPS_API_KEY` to enable map tiles in release builds.
-4. For local builds, set the value in `android/app/src/main/res/values/strings.xml` after running the bootstrap script, then start/build with the Maps flag enabled:
-
-```bash
-flutter run --dart-define=MAPS_API_KEY_CONFIGURED=true
-# or
-flutter build apk --debug --dart-define=MAPS_API_KEY_CONFIGURED=true
-```
-
-Without that flag, the Maps screen intentionally shows its setup placeholder even when the Android resource contains a key.
+Android 7.0+ devices are supported. Support for older Android versions is not claimed.
 
 Do not commit a real API key. Restrict the key to the Android package and signing certificate used by your build.
 
@@ -61,7 +43,7 @@ After setup, use `flutter pub get` and `flutter run` as usual.
 
 ## Build APK
 
-For a signed GitHub Release APK, create a persistent Android upload keystore and add these repository Actions secrets: `GOOGLE_MAPS_API_KEY`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Keep the keystore and passwords private; do not commit them.
+For a signed GitHub Release APK, create a persistent Android upload keystore and add these repository Actions secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Keep the keystore and passwords private; do not commit them.
 
 Generate a keystore once and back it up safely:
 
@@ -77,14 +59,12 @@ flutter pub get
 bash tool/bootstrap_android.sh
 flutter analyze
 flutter test
-flutter build apk --release --dart-define=MAPS_API_KEY_CONFIGURED=true
+flutter build apk --release
 ```
-
-The Maps key must also be present in Android's `strings.xml`. The GitHub Release workflow builds and attaches `app-release.apk` when a `v*` tag is pushed or the workflow is manually run.
 
 ## Data and privacy
 
-Photos and their location metadata are stored on-device. The app requests camera, precise/coarse location, and photo-library write permission only where needed. Google Maps receives map requests when the Maps page is used. Directions are handed off to the Google Maps app or browser. There is no GPS Cam backend or account requirement in this version.
+Photos and their location metadata are stored on-device. The app requests camera, precise/coarse location, and photo-library write permission only where needed. There is no GPS Cam backend or account requirement in this version.
 
 ## License
 

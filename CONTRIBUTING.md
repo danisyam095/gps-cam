@@ -5,9 +5,9 @@ Thanks for helping improve GPS Cam.
 ## Before opening a pull request
 
 - For a large feature or behavior change, open an issue first to discuss it.
-- Keep the approved GPS Cam visual design consistent: dark green surfaces, lime accents, compact layout, and Camera / Galeri / Maps / Settings navigation.
-- Do not add coordinate editing or draggable photo pins. A photo's map location must stay bound to the GPS coordinate captured with that photo.
-- Do not commit real Google Maps API keys, Android signing keystores, passwords, private photos, or personal location data.
+- Keep the approved GPS Cam visual design consistent: dark green surfaces, lime accents, compact layout, and Camera / Galeri / Settings navigation.
+- Do not add coordinate editing.
+- Do not commit Android signing keystores, passwords, private photos, or personal location data.
 - Keep optional hardware capabilities graceful: missing flash, front camera, compass, GPS, or camera resolutions must not crash the app.
 
 ## Local checks
@@ -17,10 +17,8 @@ flutter pub get
 bash tool/bootstrap_android.sh
 flutter analyze
 flutter test
-flutter build apk --debug --dart-define=MAPS_API_KEY_CONFIGURED=false
+flutter build apk --debug
 ```
-
-To test Google Maps tiles, configure your own Android-restricted Maps SDK for Android API key locally. Never commit the key.
 
 ## Pull request checklist
 

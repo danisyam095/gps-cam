@@ -1,17 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../models/photo_record.dart';
 import '../services/photo_repository.dart';
 import '../theme.dart';
-
-const _mapsConfigured = bool.fromEnvironment(
-  'MAPS_API_KEY_CONFIGURED',
-  defaultValue: false,
-);
 
 class PhotoDetailScreen extends StatefulWidget {
   const PhotoDetailScreen({super.key, required this.photoId});
@@ -72,20 +65,6 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Koordinat dan alamat disalin.')),
       );
-    }
-  }
-
-  Future<void> _openMap(PhotoRecord photo) async {
-    if (!photo.hasLocation) return;
-    final uri = Uri.https('www.google.com', '/maps/search/', {
-      'api': '1',
-      'query': '${photo.latitude},${photo.longitude}',
-    });
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Peta tidak dapat dibuka.')));
     }
   }
 
@@ -189,8 +168,6 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
                       switch (value) {
                         case 'copy':
                           _copyLocation(photo);
-                        case 'map':
-                          _openMap(photo);
                         case 'info':
                           _showInfo(photo);
                         case 'delete':
@@ -202,11 +179,6 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
                         value: 'copy',
                         enabled: photo.hasLocation,
                         child: const Text('Salin lokasi'),
-                      ),
-                      PopupMenuItem(
-                        value: 'map',
-                        enabled: photo.hasLocation,
-                        child: const Text('Lihat peta'),
                       ),
                       const PopupMenuItem(value: 'info', child: Text('Info')),
                       const PopupMenuItem(
@@ -294,63 +266,11 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
                 ],
               ),
             ),
-            if (photo.hasLocation) ...[
-              const SizedBox(width: 10),
-              _mapPreview(photo),
-            ],
           ],
         ),
       ],
     ),
   );
-
-  Widget _mapPreview(PhotoRecord photo) {
-    if (!_mapsConfigured) {
-      return Container(
-        width: 126,
-        height: 116,
-        decoration: BoxDecoration(
-          color: const Color(0xFF102A20),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Icon(
-          Icons.map_outlined,
-          color: GpsCamColors.lime,
-          size: 30,
-        ),
-      );
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: 126,
-        height: 116,
-        child: GoogleMap(
-          initialCameraPosition: CameraPosition(
-            target: LatLng(photo.latitude!, photo.longitude!),
-            zoom: 15,
-          ),
-          markers: {
-            Marker(
-              markerId: MarkerId('photo-${photo.id}'),
-              position: LatLng(photo.latitude!, photo.longitude!),
-            ),
-          },
-          mapType: MapType.normal,
-          compassEnabled: false,
-          zoomControlsEnabled: false,
-          myLocationButtonEnabled: false,
-          myLocationEnabled: false,
-          scrollGesturesEnabled: false,
-          zoomGesturesEnabled: false,
-          tiltGesturesEnabled: false,
-          rotateGesturesEnabled: false,
-          mapToolbarEnabled: false,
-        ),
-      ),
-    );
-  }
 
   Widget _detailsCard(PhotoRecord photo) => Container(
     margin: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -416,12 +336,6 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
           label: 'Salin Lokasi',
           enabled: photo.hasLocation,
           onTap: () => _copyLocation(photo),
-        ),
-        _Action(
-          icon: Icons.map_outlined,
-          label: 'Lihat Peta',
-          enabled: photo.hasLocation,
-          onTap: () => _openMap(photo),
         ),
         _Action(
           icon: Icons.info_outline,
