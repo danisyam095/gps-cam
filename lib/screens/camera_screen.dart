@@ -67,6 +67,7 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _openGallery() async {
+    if (_busy) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => const Scaffold(body: SafeArea(child: GalleryScreen())),
@@ -297,8 +298,26 @@ class _CameraScreenState extends State<CameraScreen>
       if (!mounted) return;
       if (snapshot == null && !await _confirmWithoutGps()) return;
 
-      final rawFile = await controller.takePicture();
       final capturedAt = DateTime.now();
+      final prefs = AppPreferences.instance;
+      Uint8List? overlayPng;
+      double? previewWidth;
+      double? overlayPixelRatio;
+      if (prefs.overlayEnabled && snapshot != null) {
+        try {
+          final renderedOverlay = await _renderPreviewOverlay(
+            snapshot,
+            capturedAt,
+          );
+          overlayPng = renderedOverlay.png;
+          previewWidth = renderedOverlay.previewWidth;
+          overlayPixelRatio = renderedOverlay.pixelRatio;
+        } catch (_) {
+          overlayPng = null;
+        }
+      }
+
+      final rawFile = await controller.takePicture();
       if (!mounted) return;
       var deviceName = 'Perangkat tidak diketahui';
       if (_deviceName != null) {
@@ -314,7 +333,6 @@ class _CameraScreenState extends State<CameraScreen>
       }
       final id = capturedAt.microsecondsSinceEpoch.toString();
       final input = await rawFile.readAsBytes();
-      final prefs = AppPreferences.instance;
       final path = await PhotoRepository.instance.newPhotoPath(id);
       final file = File(path);
       await file.writeAsBytes(input, flush: true);
@@ -334,19 +352,15 @@ class _CameraScreenState extends State<CameraScreen>
         bytes: input.length,
         device: deviceName,
       );
-      await PhotoRepository.instance.add(photo);
       if (!mounted) return;
-      setState(() => _latest = photo);
-      _showCameraNotice('Foto berhasil diambil.');
-      unawaited(
-        _finishCapture(
-          photo: photo,
-          input: input,
-          snapshot: snapshot,
-          capturedAt: capturedAt,
-          ratio: _ratio,
-          saveToGallery: prefs.saveToGallery,
-        ),
+      await _finishCapture(
+        photo: photo,
+        input: input,
+        overlayPng: overlayPng,
+        previewWidth: previewWidth,
+        overlayPixelRatio: overlayPixelRatio,
+        ratio: _ratio,
+        saveToGallery: prefs.saveToGallery,
       );
     } on CameraException catch (error) {
       _showCameraNotice(
@@ -368,28 +382,12 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _finishCapture({
     required PhotoRecord photo,
     required Uint8List input,
-    required LocationSnapshot? snapshot,
-    required DateTime capturedAt,
+    required Uint8List? overlayPng,
+    required double? previewWidth,
+    required double? overlayPixelRatio,
     required String ratio,
     required bool saveToGallery,
   }) async {
-    Uint8List? overlayPng;
-    double? previewWidth;
-    double? overlayPixelRatio;
-    if (AppPreferences.instance.overlayEnabled && snapshot != null) {
-      try {
-        final renderedOverlay = await _renderPreviewOverlay(
-          snapshot,
-          capturedAt,
-        );
-        overlayPng = renderedOverlay.png;
-        previewWidth = renderedOverlay.previewWidth;
-        overlayPixelRatio = renderedOverlay.pixelRatio;
-      } catch (_) {
-        overlayPng = null;
-      }
-    }
-
     try {
       final result = await compute(renderGpsWatermark, {
         'bytes': input,
