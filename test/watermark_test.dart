@@ -34,6 +34,46 @@ void main() {
     expect(decoded!.width / decoded.height, closeTo(4 / 3, 0.01));
   });
 
+  test('watermark applies portrait 4:3 crop', () {
+    final portrait = img.Image(width: 1080, height: 1920);
+    img.fill(portrait, color: img.ColorRgb8(80, 100, 90));
+    final result = renderGpsWatermark({
+      'bytes': Uint8List.fromList(img.encodeJpg(portrait)),
+      'enabled': false,
+      'quality': 100,
+      'ratio': '4:3',
+    });
+    final decoded = img.decodeImage(result['bytes'] as Uint8List)!;
+
+    expect(decoded.width / decoded.height, closeTo(3 / 4, 0.01));
+  });
+
+  test('watermark preserves portrait 16:9 dimensions', () {
+    final portrait = img.Image(width: 1080, height: 1920);
+    img.fill(portrait, color: img.ColorRgb8(80, 100, 90));
+    final result = renderGpsWatermark({
+      'bytes': Uint8List.fromList(img.encodeJpg(portrait)),
+      'enabled': false,
+      'quality': 100,
+      'ratio': '16:9',
+    });
+    final decoded = img.decodeImage(result['bytes'] as Uint8List)!;
+
+    expect(decoded.width / decoded.height, closeTo(9 / 16, 0.01));
+  });
+
+  test('watermark applies 1:1 square crop', () {
+    final result = renderGpsWatermark({
+      'bytes': samplePhoto(),
+      'enabled': false,
+      'quality': 100,
+      'ratio': '1:1',
+    });
+    final decoded = img.decodeImage(result['bytes'] as Uint8List)!;
+
+    expect(decoded.width, decoded.height);
+  });
+
   test('watermark composites the preview overlay at proportional size', () {
     final result = renderGpsWatermark({
       'bytes': samplePhoto(),

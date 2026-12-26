@@ -31,7 +31,6 @@ class _CameraScreenState extends State<CameraScreen>
   FlashMode _flashMode = FlashMode.auto;
   int _timerSeconds = 0;
   String _ratio = 'Asli';
-  bool _showGrid = true;
   bool _busy = false;
   String? _cameraError;
   String? _cameraNotice;
@@ -106,6 +105,7 @@ class _CameraScreenState extends State<CameraScreen>
       CameraController? controller;
       CameraException? lastError;
       for (final preset in [
+        ResolutionPreset.max,
         ResolutionPreset.veryHigh,
         ResolutionPreset.high,
         ResolutionPreset.medium,
@@ -313,43 +313,11 @@ class _CameraScreenState extends State<CameraScreen>
         }
       }
       final id = capturedAt.microsecondsSinceEpoch.toString();
-      final prefs = AppPreferences.instance;
       final input = await rawFile.readAsBytes();
-      Uint8List? overlayPng;
-      double? previewWidth;
-      double? overlayPixelRatio;
-      if (prefs.overlayEnabled && snapshot != null) {
-        final renderedOverlay = await _renderPreviewOverlay(
-          snapshot,
-          capturedAt,
-        );
-        overlayPng = renderedOverlay.png;
-        previewWidth = renderedOverlay.previewWidth;
-        overlayPixelRatio = renderedOverlay.pixelRatio;
-      } else if (prefs.overlayEnabled) {
-        setState(() {
-          _location = null;
-          _overlayCapturedAt = capturedAt;
-        });
-        await WidgetsBinding.instance.endOfFrame;
-      }
-      final result = await compute(renderGpsWatermark, {
-        'bytes': input,
-        'ratio': _ratio,
-        'enabled': overlayPng != null,
-        'quality': prefs.jpegQuality,
-        'overlayPng': overlayPng,
-        'previewWidth': previewWidth,
-        'overlayPixelRatio': overlayPixelRatio,
-        'overlayLeft': 12.0,
-        'overlayBottom': 14.0,
-      });
-      final bytes = result['bytes'] as Uint8List;
-      final width = result['width'] as int;
-      final height = result['height'] as int;
+      final prefs = AppPreferences.instance;
       final path = await PhotoRepository.instance.newPhotoPath(id);
       final file = File(path);
-      await file.writeAsBytes(bytes, flush: true);
+      await file.writeAsBytes(input, flush: true);
       final photo = PhotoRecord(
         id: id,
         path: path,
@@ -361,17 +329,25 @@ class _CameraScreenState extends State<CameraScreen>
         altitude: snapshot?.altitude,
         speed: snapshot?.speed,
         heading: snapshot?.heading,
-        width: width,
-        height: height,
-        bytes: await file.length(),
+        width: 0,
+        height: 0,
+        bytes: input.length,
         device: deviceName,
       );
       await PhotoRepository.instance.add(photo);
-
       if (!mounted) return;
       setState(() => _latest = photo);
-      _showCameraNotice('Foto tersimpan di GPS Cam.');
-      if (prefs.saveToGallery) unawaited(_saveToGallery(path));
+      _showCameraNotice('Foto berhasil diambil.');
+      unawaited(
+        _finishCapture(
+          photo: photo,
+          input: input,
+          snapshot: snapshot,
+          capturedAt: capturedAt,
+          ratio: _ratio,
+          saveToGallery: prefs.saveToGallery,
+        ),
+      );
     } on CameraException catch (error) {
       _showCameraNotice(
         'Gagal mengambil foto: ${error.description ?? error.code}',
@@ -385,6 +361,68 @@ class _CameraScreenState extends State<CameraScreen>
           _busy = false;
           _overlayCapturedAt = null;
         });
+      }
+    }
+  }
+
+  Future<void> _finishCapture({
+    required PhotoRecord photo,
+    required Uint8List input,
+    required LocationSnapshot? snapshot,
+    required DateTime capturedAt,
+    required String ratio,
+    required bool saveToGallery,
+  }) async {
+    Uint8List? overlayPng;
+    double? previewWidth;
+    double? overlayPixelRatio;
+    if (AppPreferences.instance.overlayEnabled && snapshot != null) {
+      try {
+        final renderedOverlay = await _renderPreviewOverlay(
+          snapshot,
+          capturedAt,
+        );
+        overlayPng = renderedOverlay.png;
+        previewWidth = renderedOverlay.previewWidth;
+        overlayPixelRatio = renderedOverlay.pixelRatio;
+      } catch (_) {
+        overlayPng = null;
+      }
+    }
+
+    try {
+      final result = await compute(renderGpsWatermark, {
+        'bytes': input,
+        'ratio': ratio,
+        'enabled': overlayPng != null,
+        'quality': AppPreferences.instance.jpegQuality,
+        'overlayPng': overlayPng,
+        'previewWidth': previewWidth,
+        'overlayPixelRatio': overlayPixelRatio,
+        'overlayLeft': 12.0,
+        'overlayBottom': 14.0,
+      });
+      final bytes = result['bytes'] as Uint8List;
+      final width = result['width'] as int;
+      final height = result['height'] as int;
+      final file = File(photo.path);
+      await file.writeAsBytes(bytes, flush: true);
+      final finished = photo.copyWith(
+        width: width,
+        height: height,
+        bytes: await file.length(),
+      );
+      await PhotoRepository.instance.add(finished);
+      if (!mounted) return;
+      setState(() => _latest = finished);
+      _showCameraNotice('Foto tersimpan di GPS Cam.');
+      if (saveToGallery) unawaited(_saveToGallery(photo.path));
+    } catch (error) {
+      if (mounted) {
+        _showCameraNotice(
+          'Foto tersimpan mentah, pemrosesan gagal: $error',
+          isError: true,
+        );
       }
     }
   }
@@ -480,22 +518,29 @@ class _CameraScreenState extends State<CameraScreen>
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
       child: Stack(
-        key: _previewKey,
         fit: StackFit.expand,
         children: [
-          ColoredBox(
-            color: Colors.black,
-            child: FittedBox(
-              fit: BoxFit.cover,
-              child: SizedBox(
-                width: controller.value.previewSize?.height ?? 1080,
-                height: controller.value.previewSize?.width ?? 1920,
-                child: CameraPreview(controller),
+          Positioned.fill(
+            child: ColoredBox(
+              color: Colors.black,
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: _previewAspectRatio(controller),
+                  key: _previewKey,
+                  child: ClipRect(
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: controller.value.previewSize?.height ?? 1080,
+                        height: controller.value.previewSize?.width ?? 1920,
+                        child: CameraPreview(controller),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-          if (_showGrid)
-            const Positioned.fill(child: CustomPaint(painter: _GridPainter())),
           Positioned(top: 12, left: 18, right: 18, child: _toolbar()),
           if (_cameraNotice != null)
             Positioned(
@@ -563,6 +608,24 @@ class _CameraScreenState extends State<CameraScreen>
     );
   }
 
+  double _previewAspectRatio(CameraController controller) {
+    switch (_ratio) {
+      case '16:9':
+        return 9 / 16;
+      case '4:3':
+        return 3 / 4;
+      case '1:1':
+        return 1;
+      default:
+        final size = controller.value.previewSize;
+        if (size == null || size.height == 0) return 9 / 16;
+        final width = size.width;
+        final height = size.height;
+        final ratio = width > height ? height / width : width / height;
+        return ratio;
+    }
+  }
+
   Widget _toolbar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -605,11 +668,20 @@ class _CameraScreenState extends State<CameraScreen>
             ],
             onSelected: (seconds) => setState(() => _timerSeconds = seconds),
           ),
-          _ToolButton(
-            icon: Icons.grid_4x4_rounded,
-            label: 'Rules ${_showGrid ? 'ON' : 'OFF'}',
-            iconColor: _showGrid ? GpsCamColors.lime : GpsCamColors.white,
-            onTap: () => setState(() => _showGrid = !_showGrid),
+          _toolDropdown<String>(
+            icon: Icons.aspect_ratio_outlined,
+            label: 'Rasio',
+            valueLabel: _ratio,
+            options: const [
+              ('Asli', 'Asli'),
+              ('16:9', '16:9'),
+              ('4:3', '4:3'),
+              ('1:1', '1:1'),
+            ],
+            onSelected: (ratio) {
+              setState(() => _ratio = ratio);
+              AppPreferences.instance.setString('defaultRatio', ratio);
+            },
           ),
           _ToolButton(
             icon: Icons.settings_outlined,
@@ -751,13 +823,11 @@ class _ToolButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.iconColor = GpsCamColors.white,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final Color iconColor;
 
   @override
   Widget build(BuildContext context) => Expanded(
@@ -769,7 +839,7 @@ class _ToolButton extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 21, color: iconColor),
+            Icon(icon, size: 21, color: GpsCamColors.white),
             const SizedBox(height: 1),
             Text(
               label,
@@ -782,39 +852,6 @@ class _ToolButton extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _GridPainter extends CustomPainter {
-  const _GridPainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.42)
-      ..strokeWidth = 0.7;
-    canvas.drawLine(
-      Offset(size.width / 3, 0),
-      Offset(size.width / 3, size.height),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(size.width * 2 / 3, 0),
-      Offset(size.width * 2 / 3, size.height),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(0, size.height / 3),
-      Offset(size.width, size.height / 3),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(0, size.height * 2 / 3),
-      Offset(size.width, size.height * 2 / 3),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _LocationOverlay extends StatelessWidget {

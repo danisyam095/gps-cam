@@ -11,13 +11,31 @@ Map<String, dynamic> renderGpsWatermark(Map<String, dynamic> args) {
 
   var photo = decoded;
   final ratio = args['ratio'] as String? ?? 'Asli';
+  final enabled = args['enabled'] as bool? ?? true;
+  var changedRatio = false;
   if (ratio == '4:3') {
-    photo = _cropRatio(photo, 4 / 3);
+    final target = photo.width > photo.height ? 4 / 3 : 3 / 4;
+    final cropped = _cropRatio(photo, target);
+    changedRatio = !identical(cropped, photo);
+    photo = cropped;
   } else if (ratio == '16:9') {
-    photo = _cropRatio(photo, 16 / 9);
+    final target = photo.width > photo.height ? 16 / 9 : 9 / 16;
+    final cropped = _cropRatio(photo, target);
+    changedRatio = !identical(cropped, photo);
+    photo = cropped;
+  } else if (ratio == '1:1') {
+    final cropped = _cropRatio(photo, 1);
+    changedRatio = !identical(cropped, photo);
+    photo = cropped;
+  } else {
+    changedRatio = false;
   }
 
-  if (args['enabled'] as bool? ?? true) {
+  if (!enabled && !changedRatio) {
+    return {'bytes': input, 'width': photo.width, 'height': photo.height};
+  }
+
+  if (enabled) {
     final overlayBytes = args['overlayPng'] as List<int>?;
     final previewWidth = args['previewWidth'] as double?;
     final overlayPixelRatio = args['overlayPixelRatio'] as double?;

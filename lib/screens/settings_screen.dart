@@ -19,11 +19,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _int(String key, int value) async {
-    await prefs.setInt(key, value);
-    if (mounted) setState(() {});
-  }
-
   Future<void> _string(String key, String value) async {
     await prefs.setString(key, value);
     if (mounted) setState(() {});
@@ -50,28 +45,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         _section('Kamera', [
-          _dropdown(
-            icon: Icons.camera_alt_outlined,
+          _settingTile(
+            icon: Icons.high_quality_outlined,
             title: 'Kualitas Foto',
-            value: prefs.jpegQuality,
-            values: const [75, 85, 92, 100],
-            labels: const {
-              75: 'Hemat (75%)',
-              85: 'Standar (85%)',
-              92: 'Tinggi (92%)',
-              100: 'Maksimum (100%)',
-            },
-            onChanged: (value) => _int('jpegQuality', value),
+            trailing: const Text('Maksimum'),
           ),
           _dropdown(
             icon: Icons.aspect_ratio_outlined,
             title: 'Rasio Foto',
             value: prefs.defaultRatio,
-            values: const ['Asli', '4:3', '16:9'],
+            values: const ['Asli', '16:9', '4:3', '1:1'],
             labels: const {
               'Asli': 'Mengikuti kamera',
-              '4:3': '4:3',
               '16:9': '16:9',
+              '4:3': '4:3',
+              '1:1': '1:1',
             },
             onChanged: (value) => _string('defaultRatio', value),
           ),
@@ -89,13 +77,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: 'Sumber Lokasi',
             trailing: const Text('GPS (Perangkat)'),
             onTap: _openLocationSettings,
-          ),
-          _switch(
-            icon: Icons.map_outlined,
-            title: 'Tampilkan di Maps',
-            subtitle: 'Tampilkan foto berkoordinat pada peta otomatis.',
-            value: prefs.showOnMap,
-            onChanged: (value) => _bool('showOnMap', value),
           ),
         ]),
         _section('Penyimpanan & Data', [
