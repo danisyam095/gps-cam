@@ -238,6 +238,16 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
+  Future<void> _resumeCamera() async {
+    final pending = _cameraInitialization;
+    if (pending != null) {
+      await pending;
+    }
+    if (mounted && !_paused && _camera == null) {
+      await _initializeCamera();
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive ||
@@ -252,7 +262,7 @@ class _CameraScreenState extends State<CameraScreen>
       }
     } else if (state == AppLifecycleState.resumed) {
       _paused = false;
-      _initializeCamera();
+      unawaited(_resumeCamera());
       _refreshLocation();
       _gpsTimer ??= Timer.periodic(
         const Duration(seconds: 30),
