@@ -3,6 +3,8 @@
 **GPS Cam — GPS Camera**  
 Capture. Locate. Remember.
 
+**Download APK:** [GPS Cam for Android](https://github.com/danisyam095/gps-cam/releases/latest/download/gps-cam.apk)
+
 GPS Cam is an Android-first GPS camera built with Flutter. Its visual identity uses dark forest-green surfaces, lime accents, a live camera preview, GPS metadata, a four-column local gallery, photo details, a photo map, and persistent settings.
 
 ## Features
