@@ -130,6 +130,11 @@ jobs:
             fi
           done
           if gh release view "$release_tag" >/dev/null 2>&1; then
+            existing_commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$release_tag" --jq .sha)"
+            if [[ "$existing_commit" != "$GITHUB_SHA" ]]; then
+              echo "::error::Release $release_tag already points to a different commit. Increment the app version/build number before publishing new code."
+              exit 1
+            fi
             gh release upload "$release_tag" release/gps-cam.apk release/gps-cam.aab release/SHA256SUMS.txt release/build-info.txt --clobber
           else
             gh release create "$release_tag" \
