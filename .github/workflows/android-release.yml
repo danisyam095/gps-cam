@@ -34,8 +34,9 @@ jobs:
         run: |
           set -euo pipefail
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Repository secret $name is not configured. No release artifacts will be published."
+            value="$(printenv "$name" || true)"
+            if [[ -z "$value" ]]; then
+              echo "::error::Repository secret $name is not configured. No release assets will be published."
               exit 1
             fi
           done
@@ -49,10 +50,10 @@ jobs:
           set -euo pipefail
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
           {
-            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
-            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
-            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
-            printf 'storeFile=upload-keystore.jks\n'
+            printf 'storePassword=%s\\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyPassword=%s\\n' "$ANDROID_KEY_PASSWORD"
+            printf 'keyAlias=%s\\n' "$ANDROID_KEY_ALIAS"
+            printf 'storeFile=upload-keystore.jks\\n'
           } > android/key.properties
           keytool -list -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
       - name: Resolve dependencies
@@ -69,35 +70,44 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          sdk_root="$ANDROID_SDK_ROOT"
+          if [[ -z "$sdk_root" ]]; then sdk_root="$ANDROID_HOME"; fi
           if [[ -z "$sdk_root" || ! -d "$sdk_root/build-tools" ]]; then
-            echo "::error::Android SDK build-tools directory not found. ANDROID_SDK_ROOT/ANDROID_HOME is unavailable."
+            echo "::error::Android SDK build-tools directory not found."
             exit 1
           fi
-
           apksigner="$(find "$sdk_root/build-tools" -type f -name apksigner -perm -u+x | sort -V | tail -n 1)"
           if [[ -z "$apksigner" ]]; then
             echo "::error::apksigner was not found under $sdk_root/build-tools."
             exit 1
           fi
-
           echo "Using apksigner: $apksigner"
           "$apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk
-          jarsigner -verify -verbose -certs build/app/outputs/bundle/release/app-release.aab
+          jarsigner -verify build/app/outputs/bundle/release/app-release.aab
       - name: Create build metadata and checksums
         run: |
           set -euo pipefail
           mkdir -p release
           cp build/app/outputs/flutter-apk/app-release.apk release/gps-cam.apk
           cp build/app/outputs/bundle/release/app-release.aab release/gps-cam.aab
+          pubspec_version="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
+          release_version="$(printf '%s' "$pubspec_version" | cut -d+ -f1)"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            release_tag="v$release_version"
+          else
+            release_tag="$GITHUB_REF_NAME"
+          fi
           {
-            printf 'version=%s\n' "$(grep '^version:' pubspec.yaml | awk '{print $2}')"
-            if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then release_tag="v$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"; else release_tag="$GITHUB_REF_NAME"; fi
-            printf 'tag=%s\n' "$release_tag"
-            printf 'commit=%s\n' "$GITHUB_SHA"
-            printf 'built_at_utc=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            printf 'android_application_id=com.danisyam095.gps_cam\n'
-            printf 's      - name: Publish GitHub Release with direct download assets
+            printf 'version=%s\\n' "$pubspec_version"
+            printf 'tag=%s\\n' "$release_tag"
+            printf 'commit=%s\\n' "$GITHUB_SHA"
+            printf 'built_at_utc=%s\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            printf 'android_application_id=com.danisyam095.gps_cam\\n'
+            printf 'signing=persistent-android-upload-keystore\\n'
+          } > release/build-info.txt
+          cd release
+          sha256sum gps-cam.apk gps-cam.aab build-info.txt > SHA256SUMS.txt
+      - name: Publish GitHub Release with direct download assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -108,33 +118,24 @@ jobs:
           else
             release_tag="$GITHUB_REF_NAME"
           fi
-
-          tag_version="${release_tag#v}"
+          tag_version="$(printf '%s' "$release_tag" | sed 's/^v//')"
           if [[ "$tag_version" != "$pubspec_version" ]]; then
             echo "::error::Tag version $tag_version does not match pubspec version $pubspec_version."
             exit 1
           fi
-
-          assets=(
-            release/gps-cam.apk
-            release/gps-cam.aab
-            release/SHA256SUMS.txt
-            release/build-info.txt
-          )
-          for asset in "${assets[@]}"; do
+          for asset in release/gps-cam.apk release/gps-cam.aab release/SHA256SUMS.txt release/build-info.txt; do
             if [[ ! -s "$asset" ]]; then
               echo "::error::Release asset is missing or empty: $asset"
               exit 1
             fi
           done
-
           if gh release view "$release_tag" >/dev/null 2>&1; then
-            gh release upload "$release_tag" "${assets[@]}" --clobber
+            gh release upload "$release_tag" release/gps-cam.apk release/gps-cam.aab release/SHA256SUMS.txt release/build-info.txt --clobber
           else
-            gh release create "$release_tag" "${assets[@]}" \
-              --target "$GITHUB_SHA" \
-              --title "GPS Cam $release_tag" \
+            gh release create "$release_tag" \\
+              release/gps-cam.apk release/gps-cam.aab release/SHA256SUMS.txt release/build-info.txt \\
+              --target "$GITHUB_SHA" \\
+              --title "GPS Cam $release_tag" \\
               --notes-file RELEASE_NOTES.md
           fi
-
           echo "Published $release_tag with direct APK, AAB, checksum, and build metadata assets."
