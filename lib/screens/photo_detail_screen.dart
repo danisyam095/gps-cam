@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/photo_record.dart';
 import '../services/photo_repository.dart';
 import '../theme.dart';
+import 'photo_map_screen.dart';
 
 class PhotoDetailScreen extends StatefulWidget {
   const PhotoDetailScreen({super.key, required this.photoId});
@@ -50,6 +51,15 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
       ShareParams(
         files: [XFile(photo.path)],
         text: 'GPS Cam · ${photo.address}',
+      ),
+    );
+  }
+
+  Future<void> _openMap(PhotoRecord photo) async {
+    if (!photo.hasLocation) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PhotoMapScreen(focusPhotoId: photo.id),
       ),
     );
   }
@@ -336,6 +346,12 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
           label: 'Salin Lokasi',
           enabled: photo.hasLocation,
           onTap: () => _copyLocation(photo),
+        ),
+        _Action(
+          icon: Icons.map_outlined,
+          label: 'Peta',
+          enabled: photo.hasLocation,
+          onTap: () => _openMap(photo),
         ),
         _Action(
           icon: Icons.info_outline,
