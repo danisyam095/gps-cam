@@ -64,7 +64,7 @@ base64 -w 0 gps-cam-upload.jks
 
 Store the base64 output and credentials in the four Actions secrets. Reuse the same keystore for every update. **Never commit the keystore, `android/key.properties`, or passwords.** The Gradle release build fails when production signing is not configured; it does not silently publish an APK signed with the debug key.
 
-For a release, update `pubspec.yaml` and `RELEASE_NOTES.md`, push a matching `v<version>` tag (without the build number), and let `.github/workflows/android-release.yml` build, verify, checksum, and attach the APK and AAB. See [docs/RELEASE.md](docs/RELEASE.md).
+For a release, update `pubspec.yaml` and `RELEASE_NOTES.md`, then run **Actions → Android Release → Run workflow** on the intended branch. The workflow creates or updates the matching `v<version>` GitHub Release and attaches `gps-cam.apk`, `gps-cam.aab`, checksums, and build metadata as separate downloadable files (not a ZIP). A matching `v<version>` tag push is also supported. See [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Data and privacy
 
