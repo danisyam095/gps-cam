@@ -177,6 +177,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ]),
         _section('Penyimpanan & Data', [
           _settingTile(
+            icon: Icons.folder_outlined,
+            title: 'Penyimpanan lokal',
+            subtitle:
+                '${PhotoRepository.instance.photos.length} foto tersimpan di ruang aplikasi.',
+            trailing: Text(
+              '${(PhotoRepository.instance.totalBytes / (1024 * 1024)).toStringAsFixed(1)} MB',
+              style: const TextStyle(
+                color: GpsCamColors.lime,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          _settingTile(
             icon: Icons.storage_outlined,
             title: 'Penyimpanan Foto',
             subtitle: 'Pilih lokasi penyimpanan foto hasil capture.',
