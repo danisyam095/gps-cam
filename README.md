@@ -7,12 +7,12 @@ GPS Cam is an Android-first GPS camera built with Flutter. Its visual identity u
 
 ## Features
 
-- Live camera preview with front/rear switching, flash modes, capture timer, tap-to-focus/exposure where supported, zoom, a 3 × 3 grid, and aspect-ratio crop options.
+- First-run camera/location permission explanation, live camera preview with front/rear switching, flash modes, capture timer, tap-to-focus/exposure where supported, zoom, selectable resolution presets with device fallback, a 3 × 3 grid, and aspect-ratio crop options.
 - GPS coordinates, reverse-geocoded address, reported accuracy, altitude, speed, and available heading. A stationary movement heading is not presented as a compass reading.
 - Burned-in photo watermark with configurable fields, custom title/note, top/bottom position, text color, size, and background opacity.
 - Local photo persistence with metadata, four-column gallery, date grouping, favorites, filtering, multi-select sharing/deletion, photo details, and coordinate copying.
 - Interactive photo map using OpenStreetMap tiles. No proprietary map API key is embedded. OpenStreetMap attribution is shown in the map.
-- Persistent defaults for JPEG quality, camera lens, flash, grid, image ratio, gallery saving, and watermark settings.
+- Persistent defaults for JPEG quality, camera lens, resolution preset, flash, grid, GPS accuracy preference, image ratio, gallery saving, and watermark settings.
 - Photos can still be captured without a GPS fix. Missing coordinates and addresses remain unavailable; they are never replaced with fabricated values.
 
 Camera features depend on hardware and device drivers. Tap focus/exposure and zoom may be unavailable on some cameras. GPS accuracy, compass hardware, and reverse geocoding depend on the device and operating environment.
