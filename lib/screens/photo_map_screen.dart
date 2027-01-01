@@ -337,7 +337,7 @@ class _PhotoMapScreenState extends State<PhotoMapScreen> {
                                 ),
                             ],
                           ),
-                          const RichAttributionWidget(
+                          RichAttributionWidget(
                             attributions: const [
                               TextSourceAttribution(
                                 '© OpenStreetMap contributors',
