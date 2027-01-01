@@ -30,6 +30,7 @@ class _CameraScreenState extends State<CameraScreen>
   int _cameraIndex = 0;
   FlashMode _flashMode = FlashMode.auto;
   bool _gridEnabled = false;
+  double _zoomLevel = 1.0;
   int _timerSeconds = 0;
   String _ratio = 'Asli';
   bool _busy = false;
@@ -338,7 +339,7 @@ class _CameraScreenState extends State<CameraScreen>
         _showCameraNotice('Zoom tambahan tidak didukung kamera ini.');
         return;
       }
-      var level = controller.value.zoomLevel.clamp(minimum, maximum);
+      var level = _zoomLevel.clamp(minimum, maximum);
       await showModalBottomSheet<void>(
         context: context,
         backgroundColor: GpsCamColors.surface,
@@ -374,6 +375,7 @@ class _CameraScreenState extends State<CameraScreen>
                     value: level,
                     onChanged: (value) {
                       setSheetState(() => level = value);
+                      setState(() => _zoomLevel = value);
                       unawaited(controller.setZoomLevel(value));
                     },
                   ),
@@ -496,7 +498,7 @@ class _CameraScreenState extends State<CameraScreen>
       final id = capturedAt.microsecondsSinceEpoch.toString();
       final input = await rawFile.readAsBytes();
       try {
-        await rawFile.delete();
+        await File(rawFile.path).delete();
       } catch (_) {
         // The camera plugin may already have removed its temporary capture.
       }
@@ -1101,7 +1103,7 @@ class _LocationOverlay extends StatelessWidget {
       if (snapshot?.speed != null)
         'Kecepatan ${(snapshot!.speed * 3.6).toStringAsFixed(1)} km/j',
       if (snapshot?.heading != null)
-        'Arah ${snapshot!.heading.toStringAsFixed(0)}°',
+        'Arah ${snapshot!.heading!.toStringAsFixed(0)}°',
     ];
 
     return Container(
