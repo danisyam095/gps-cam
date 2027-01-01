@@ -62,13 +62,18 @@ Map<String, dynamic> renderGpsWatermark(Map<String, dynamic> args) {
       interpolation: img.Interpolation.linear,
     );
     final left = ((args['overlayLeft'] as num?)?.toDouble() ?? 0) * photoScale;
-    final bottom =
-        ((args['overlayBottom'] as num?)?.toDouble() ?? 0) * photoScale;
+    final top = (args['overlayTop'] as num?)?.toDouble();
+    final destinationY = top == null
+        ? photo.height -
+            (((args['overlayBottom'] as num?)?.toDouble() ?? 0) * photoScale)
+                .round() -
+            resizedOverlay.height
+        : (top * photoScale).round();
     img.compositeImage(
       photo,
       resizedOverlay,
       dstX: left.round(),
-      dstY: photo.height - bottom.round() - resizedOverlay.height,
+      dstY: destinationY,
     );
   }
 
