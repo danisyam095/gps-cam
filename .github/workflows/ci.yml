@@ -37,6 +37,11 @@ jobs:
         run: bash tool/bootstrap_android.sh
       - name: Resolve dependencies
         run: flutter pub get
+      - name: Export resolved dependency lock for reproducibility
+        run: |
+          echo '--- GPS_CAM_LOCKFILE_BEGIN ---'
+          cat pubspec.lock
+          echo '--- GPS_CAM_LOCKFILE_END ---'
       - name: Analyze
         run: flutter analyze
       - name: Unit and widget tests
