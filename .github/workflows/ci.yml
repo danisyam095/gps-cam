@@ -22,12 +22,12 @@ jobs:
       # This debug key is used only to validate release variants in CI.
       CI_DEBUG_RELEASE_SIGNING: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2.24.0
         with:
           channel: stable
           cache: true
@@ -68,12 +68,3 @@ jobs:
 
           echo "Using apksigner: $apksigner"
           "$apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk
-      - name: Upload Android build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: gps-cam-android-ci-builds
-          path: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-          retention-days: 14
