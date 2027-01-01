@@ -29,6 +29,7 @@ class _CameraScreenState extends State<CameraScreen>
   List<CameraDescription> _cameras = [];
   int _cameraIndex = 0;
   FlashMode _flashMode = FlashMode.auto;
+  bool _gridEnabled = false;
   int _timerSeconds = 0;
   String _ratio = 'Asli';
   bool _busy = false;
@@ -50,7 +51,10 @@ class _CameraScreenState extends State<CameraScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _ratio = AppPreferences.instance.defaultRatio;
+    final preferences = AppPreferences.instance;
+    _ratio = preferences.defaultRatio;
+    _gridEnabled = preferences.gridEnabled;
+    _flashMode = _flashModeFrom(preferences.defaultFlash);
     LocationService.instance.startCompass();
     _initializeCamera();
     _refreshLocation();
@@ -102,7 +106,15 @@ class _CameraScreenState extends State<CameraScreen>
         }
         return;
       }
-      _cameraIndex = _cameraIndex.clamp(0, _cameras.length - 1);
+      final preferredDirection = AppPreferences.instance.defaultCamera == 'front'
+          ? CameraLensDirection.front
+          : CameraLensDirection.back;
+      final preferredIndex = _cameras.indexWhere(
+        (camera) => camera.lensDirection == preferredDirection,
+      );
+      _cameraIndex = preferredIndex >= 0
+          ? preferredIndex
+          : _cameraIndex.clamp(0, _cameras.length - 1);
       CameraController? controller;
       CameraException? lastError;
       for (final preset in [
@@ -162,6 +174,17 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
+  FlashMode _flashModeFrom(String value) {
+    switch (value) {
+      case 'off':
+        return FlashMode.off;
+      case 'always':
+        return FlashMode.always;
+      default:
+        return FlashMode.auto;
+    }
+  }
+
   String _cameraMessage(CameraException error) {
     switch (error.code) {
       case 'CameraAccessDenied':
@@ -209,6 +232,12 @@ class _CameraScreenState extends State<CameraScreen>
 
   Future<void> _setFlash(FlashMode mode) async {
     setState(() => _flashMode = mode);
+    final preference = switch (mode) {
+      FlashMode.off => 'off',
+      FlashMode.always => 'always',
+      _ => 'auto',
+    };
+    await AppPreferences.instance.setString('defaultFlash', preference);
     try {
       await _camera?.setFlashMode(mode);
     } catch (_) {
@@ -234,8 +263,140 @@ class _CameraScreenState extends State<CameraScreen>
         builder: (_) => const Scaffold(body: SafeArea(child: SettingsScreen())),
       ),
     );
-    if (mounted) {
-      setState(() => _ratio = AppPreferences.instance.defaultRatio);
+    if (!mounted) return;
+    final preferences = AppPreferences.instance;
+    final preferredDirection = preferences.defaultCamera == 'front'
+        ? CameraLensDirection.front
+        : CameraLensDirection.back;
+    final preferredIndex = _cameras.indexWhere(
+      (camera) => camera.lensDirection == preferredDirection,
+    );
+    final shouldReinitialize =
+        preferredIndex >= 0 && preferredIndex != _cameraIndex;
+    final oldController = shouldReinitialize ? _camera : null;
+    setState(() {
+      _ratio = preferences.defaultRatio;
+      _gridEnabled = preferences.gridEnabled;
+      _flashMode = _flashModeFrom(preferences.defaultFlash);
+      if (shouldReinitialize) {
+        _cameraIndex = preferredIndex;
+        _camera = null;
+      }
+    });
+    await oldController?.dispose();
+    if (shouldReinitialize) {
+      await _initializeCamera();
+    } else {
+      try {
+        await _camera?.setFlashMode(_flashMode);
+      } catch (_) {
+        _showCameraNotice('Flash tidak didukung kamera ini.', isError: true);
+      }
+    }
+  }
+
+  Future<void> _setFocusAndExposure(Offset position) async {
+    final controller = _camera;
+    final renderObject = _previewKey.currentContext?.findRenderObject();
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        renderObject is! RenderBox ||
+        renderObject.size.isEmpty) {
+      return;
+    }
+    final point = Offset(
+      (position.dx / renderObject.size.width).clamp(0.0, 1.0),
+      (position.dy / renderObject.size.height).clamp(0.0, 1.0),
+    );
+    try {
+      await controller.setFocusPoint(point);
+      await controller.setExposurePoint(point);
+      if (mounted) _showCameraNotice('Fokus dan eksposur diperbarui.');
+    } on CameraException catch (_) {
+      if (mounted) {
+        _showCameraNotice(
+          'Kontrol fokus atau eksposur tidak didukung kamera ini.',
+          isError: true,
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        _showCameraNotice('Gagal mengatur fokus: $error', isError: true);
+      }
+    }
+  }
+
+  Future<void> _showZoomPicker() async {
+    final controller = _camera;
+    if (controller == null || !controller.value.isInitialized) return;
+
+    try {
+      final minimum = await controller.getMinZoomLevel();
+      final maximum = await controller.getMaxZoomLevel();
+      if (!mounted) return;
+      if (maximum <= minimum) {
+        _showCameraNotice('Zoom tambahan tidak didukung kamera ini.');
+        return;
+      }
+      var level = controller.value.zoomLevel.clamp(minimum, maximum);
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: GpsCamColors.surface,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, setSheetState) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.zoom_in, color: GpsCamColors.lime),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Zoom kamera',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      Text(
+                        '${level.toStringAsFixed(1)}×',
+                        style: const TextStyle(
+                          color: GpsCamColors.lime,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Slider(
+                    min: minimum,
+                    max: maximum,
+                    value: level,
+                    onChanged: (value) {
+                      setSheetState(() => level = value);
+                      unawaited(controller.setZoomLevel(value));
+                    },
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('${minimum.toStringAsFixed(1)}×'),
+                      Text('${maximum.toStringAsFixed(1)}×'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    } on CameraException catch (error) {
+      _showCameraNotice(
+        'Kontrol zoom tidak tersedia: ${error.description ?? error.code}',
+        isError: true,
+      );
+    } catch (error) {
+      _showCameraNotice('Gagal membuka kontrol zoom: $error', isError: true);
     }
   }
 
@@ -259,6 +420,11 @@ class _CameraScreenState extends State<CameraScreen>
       _cameraIndex = oppositeIndex;
     });
     await old?.dispose();
+    final direction = _cameras[_cameraIndex].lensDirection;
+    await AppPreferences.instance.setString(
+      'defaultCamera',
+      direction == CameraLensDirection.front ? 'front' : 'back',
+    );
     await _initializeCamera();
     if (mounted) setState(() => _busy = false);
   }
@@ -303,18 +469,14 @@ class _CameraScreenState extends State<CameraScreen>
       Uint8List? overlayPng;
       double? previewWidth;
       double? overlayPixelRatio;
-      if (prefs.overlayEnabled && snapshot != null) {
-        try {
-          final renderedOverlay = await _renderPreviewOverlay(
-            snapshot,
-            capturedAt,
-          );
-          overlayPng = renderedOverlay.png;
-          previewWidth = renderedOverlay.previewWidth;
-          overlayPixelRatio = renderedOverlay.pixelRatio;
-        } catch (_) {
-          overlayPng = null;
-        }
+      if (prefs.overlayEnabled) {
+        final renderedOverlay = await _renderPreviewOverlay(
+          snapshot,
+          capturedAt,
+        );
+        overlayPng = renderedOverlay.png;
+        previewWidth = renderedOverlay.previewWidth;
+        overlayPixelRatio = renderedOverlay.pixelRatio;
       }
 
       final rawFile = await controller.takePicture();
@@ -442,7 +604,7 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<({Uint8List png, double previewWidth, double pixelRatio})>
-  _renderPreviewOverlay(LocationSnapshot snapshot, DateTime capturedAt) async {
+  _renderPreviewOverlay(LocationSnapshot? snapshot, DateTime capturedAt) async {
     final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
     final previewImageWidth = _camera?.value.previewSize?.height;
     setState(() {
@@ -531,7 +693,12 @@ class _CameraScreenState extends State<CameraScreen>
                       child: SizedBox(
                         width: controller.value.previewSize?.height ?? 1080,
                         height: controller.value.previewSize?.width ?? 1920,
-                        child: CameraPreview(controller),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (details) =>
+                              _setFocusAndExposure(details.localPosition),
+                          child: CameraPreview(controller),
+                        ),
                       ),
                     ),
                   ),
@@ -539,6 +706,10 @@ class _CameraScreenState extends State<CameraScreen>
               ),
             ),
           ),
+          if (_gridEnabled)
+            const Positioned.fill(
+              child: IgnorePointer(child: CustomPaint(painter: _CameraGridPainter())),
+            ),
           Positioned(top: 12, left: 18, right: 18, child: _toolbar()),
           if (_cameraNotice != null)
             Positioned(
@@ -588,16 +759,29 @@ class _CameraScreenState extends State<CameraScreen>
                 ),
               ),
             ),
-          if (AppPreferences.instance.overlayEnabled && _location != null)
+          if (AppPreferences.instance.overlayEnabled &&
+              (_location != null || _overlayCapturedAt != null))
             Positioned(
               left: 12,
               right: 12,
-              bottom: 14,
-              child: RepaintBoundary(
-                key: _overlayKey,
-                child: _LocationOverlay(
-                  snapshot: _location!,
-                  capturedAt: _overlayCapturedAt ?? DateTime.now(),
+              top: AppPreferences.instance.watermarkPosition == 'top'
+                  ? 14
+                  : null,
+              bottom: AppPreferences.instance.watermarkPosition == 'bottom'
+                  ? 14
+                  : null,
+              child: Transform.scale(
+                scale: AppPreferences.instance.watermarkScale,
+                alignment:
+                    AppPreferences.instance.watermarkPosition == 'top'
+                    ? Alignment.topCenter
+                    : Alignment.bottomCenter,
+                child: RepaintBoundary(
+                  key: _overlayKey,
+                  child: _LocationOverlay(
+                    snapshot: _location,
+                    capturedAt: _overlayCapturedAt ?? DateTime.now(),
+                  ),
                 ),
               ),
             ),
@@ -653,6 +837,16 @@ class _CameraScreenState extends State<CameraScreen>
             ],
             onSelected: _setFlash,
           ),
+          _toolDropdown<bool>(
+            icon: Icons.grid_3x3_outlined,
+            label: 'Grid',
+            valueLabel: _gridEnabled ? 'Aktif' : 'Mati',
+            options: const [(false, 'Mati'), (true, 'Aktif')],
+            onSelected: (enabled) {
+              setState(() => _gridEnabled = enabled);
+              AppPreferences.instance.setBool('gridEnabled', enabled);
+            },
+          ),
           _toolDropdown<int>(
             icon: Icons.timer_outlined,
             label: 'Timer',
@@ -680,6 +874,11 @@ class _CameraScreenState extends State<CameraScreen>
               setState(() => _ratio = ratio);
               AppPreferences.instance.setString('defaultRatio', ratio);
             },
+          ),
+          _ToolButton(
+            icon: Icons.zoom_in_rounded,
+            label: 'Zoom',
+            onTap: _showZoomPicker,
           ),
           _ToolButton(
             icon: Icons.settings_outlined,
@@ -853,12 +1052,18 @@ class _ToolButton extends StatelessWidget {
 }
 
 class _LocationOverlay extends StatelessWidget {
-  const _LocationOverlay({required this.snapshot, required this.capturedAt});
-  final LocationSnapshot snapshot;
+  const _LocationOverlay({
+    required this.snapshot,
+    required this.capturedAt,
+  });
+
+  final LocationSnapshot? snapshot;
   final DateTime capturedAt;
 
   @override
   Widget build(BuildContext context) {
+    final preferences = AppPreferences.instance;
+    final accent = Color(preferences.watermarkTextColor);
     final date =
         '${capturedAt.day.toString().padLeft(2, '0')}/'
         '${capturedAt.month.toString().padLeft(2, '0')}/'
@@ -866,10 +1071,23 @@ class _LocationOverlay extends StatelessWidget {
     final time =
         '${capturedAt.hour.toString().padLeft(2, '0')}:'
         '${capturedAt.minute.toString().padLeft(2, '0')}';
+    final details = <String>[
+      if (snapshot?.accuracy != null)
+        'Akurasi ±${snapshot!.accuracy.toStringAsFixed(0)} m',
+      if (snapshot?.altitude != null)
+        'Elevasi ${snapshot!.altitude.toStringAsFixed(0)} m',
+      if (snapshot?.speed != null)
+        'Kecepatan ${(snapshot!.speed * 3.6).toStringAsFixed(1)} km/j',
+      if (snapshot?.heading != null)
+        'Arah ${snapshot!.heading!.toStringAsFixed(0)}°',
+    ];
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xE800180F),
+        color: GpsCamColors.background.withValues(
+          alpha: preferences.watermarkBackgroundOpacity,
+        ),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: GpsCamColors.line),
       ),
@@ -877,86 +1095,147 @@ class _LocationOverlay extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.location_on, color: GpsCamColors.lime, size: 14),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  '${snapshot.latitude.toStringAsFixed(6)}, ${snapshot.longitude.toStringAsFixed(6)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: GpsCamColors.lime,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 10,
+          if (preferences.watermarkTitle.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                preferences.watermarkTitle.trim(),
+                style: TextStyle(
+                  color: accent,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          if (preferences.watermarkShowCoordinates && snapshot != null)
+            Row(
+              children: [
+                Icon(Icons.location_on, color: accent, size: 14),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    '${snapshot!.latitude.toStringAsFixed(6)}, ${snapshot!.longitude.toStringAsFixed(6)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: accent,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 10,
+                    ),
                   ),
                 ),
+              ],
+            ),
+          if (preferences.watermarkShowDateTime)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    color: GpsCamColors.muted,
+                    size: 12,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    date,
+                    style: const TextStyle(
+                      color: GpsCamColors.white,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.access_time_rounded,
+                    color: GpsCamColors.muted,
+                    size: 12,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    time,
+                    style: const TextStyle(
+                      color: GpsCamColors.white,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  '|',
-                  style: TextStyle(color: GpsCamColors.muted, fontSize: 11),
-                ),
-              ),
-              const Icon(
-                Icons.calendar_today_outlined,
-                color: GpsCamColors.muted,
-                size: 12,
-              ),
-              const SizedBox(width: 3),
-              Text(
-                date,
-                style: const TextStyle(
-                  color: GpsCamColors.white,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 7),
-              const Icon(
-                Icons.access_time_rounded,
-                color: GpsCamColors.muted,
-                size: 12,
-              ),
-              const SizedBox(width: 3),
-              Text(
-                time,
-                style: const TextStyle(
-                  color: GpsCamColors.white,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          const Divider(height: 10, color: GpsCamColors.line),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.map_outlined,
-                color: GpsCamColors.white,
-                size: 15,
-              ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  snapshot.address,
-                  style: const TextStyle(
+            ),
+          if (preferences.watermarkShowAddress &&
+              (snapshot?.address.trim().isNotEmpty ?? false))
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.map_outlined,
                     color: GpsCamColors.white,
-                    fontSize: 10,
-                    height: 1.15,
+                    size: 15,
                   ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      snapshot!.address,
+                      style: const TextStyle(
+                        color: GpsCamColors.white,
+                        fontSize: 10,
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (preferences.watermarkShowDetails && details.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                details.join('  •  '),
+                style: const TextStyle(
+                  color: GpsCamColors.white,
+                  fontSize: 9,
                 ),
               ),
-            ],
-          ),
+            ),
+          if (preferences.watermarkNote.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                preferences.watermarkNote.trim(),
+                style: const TextStyle(
+                  color: GpsCamColors.white,
+                  fontSize: 10,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
+}
+
+class _CameraGridPainter extends CustomPainter {
+  const _CameraGridPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.48)
+      ..strokeWidth = 1;
+    for (var index = 1; index <= 2; index++) {
+      final x = size.width * index / 3;
+      final y = size.height * index / 3;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CameraGridPainter oldDelegate) => false;
 }
 
 class _CameraError extends StatelessWidget {
