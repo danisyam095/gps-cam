@@ -50,10 +50,10 @@ jobs:
           set -euo pipefail
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
           {
-            printf 'storePassword=%s\\n' "$ANDROID_KEYSTORE_PASSWORD"
-            printf 'keyPassword=%s\\n' "$ANDROID_KEY_PASSWORD"
-            printf 'keyAlias=%s\\n' "$ANDROID_KEY_ALIAS"
-            printf 'storeFile=upload-keystore.jks\\n'
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'storeFile=upload-keystore.jks\n'
           } > android/key.properties
           keytool -list -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
       - name: Resolve dependencies
@@ -98,12 +98,12 @@ jobs:
             release_tag="$GITHUB_REF_NAME"
           fi
           {
-            printf 'version=%s\\n' "$pubspec_version"
-            printf 'tag=%s\\n' "$release_tag"
-            printf 'commit=%s\\n' "$GITHUB_SHA"
-            printf 'built_at_utc=%s\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            printf 'android_application_id=com.danisyam095.gps_cam\\n'
-            printf 'signing=persistent-android-upload-keystore\\n'
+            printf 'version=%s\n' "$pubspec_version"
+            printf 'tag=%s\n' "$release_tag"
+            printf 'commit=%s\n' "$GITHUB_SHA"
+            printf 'built_at_utc=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            printf 'android_application_id=com.danisyam095.gps_cam\n'
+            printf 'signing=persistent-android-upload-keystore\n'
           } > release/build-info.txt
           cd release
           sha256sum gps-cam.apk gps-cam.aab build-info.txt > SHA256SUMS.txt
@@ -132,10 +132,10 @@ jobs:
           if gh release view "$release_tag" >/dev/null 2>&1; then
             gh release upload "$release_tag" release/gps-cam.apk release/gps-cam.aab release/SHA256SUMS.txt release/build-info.txt --clobber
           else
-            gh release create "$release_tag" \\
-              release/gps-cam.apk release/gps-cam.aab release/SHA256SUMS.txt release/build-info.txt \\
-              --target "$GITHUB_SHA" \\
-              --title "GPS Cam $release_tag" \\
+            gh release create "$release_tag" \
+              release/gps-cam.apk release/gps-cam.aab release/SHA256SUMS.txt release/build-info.txt \
+              --target "$GITHUB_SHA" \
+              --title "GPS Cam $release_tag" \
               --notes-file RELEASE_NOTES.md
           fi
           echo "Published $release_tag with direct APK, AAB, checksum, and build metadata assets."
