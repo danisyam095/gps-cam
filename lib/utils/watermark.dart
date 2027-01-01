@@ -9,7 +9,7 @@ Map<String, dynamic> renderGpsWatermark(Map<String, dynamic> args) {
     throw const FormatException('Foto hasil kamera tidak dapat dibaca.');
   }
 
-  var photo = decoded;
+  var photo = img.bakeOrientation(decoded);
   final ratio = args['ratio'] as String? ?? 'Asli';
   final enabled = args['enabled'] as bool? ?? true;
   var changedRatio = false;
