@@ -26,6 +26,8 @@ class AppPreferences {
   String get defaultCamera => prefs.getString('defaultCamera') ?? 'back';
   String get defaultResolution => prefs.getString('defaultResolution') ?? 'max';
   bool get gridEnabled => prefs.getBool('gridEnabled') ?? false;
+  String get locationPrecision => prefs.getString('locationPrecision') ?? 'high';
+  bool get onboardingCompleted => prefs.getBool('onboardingCompleted') ?? false;
 
   bool get watermarkShowCoordinates =>
       prefs.getBool('watermarkShowCoordinates') ?? true;
