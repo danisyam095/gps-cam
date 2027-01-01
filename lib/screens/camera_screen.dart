@@ -31,6 +31,7 @@ class _CameraScreenState extends State<CameraScreen>
   FlashMode _flashMode = FlashMode.auto;
   bool _gridEnabled = false;
   double _zoomLevel = 1.0;
+  String _configuredResolution = 'max';
   int _timerSeconds = 0;
   String _ratio = 'Asli';
   bool _busy = false;
@@ -55,6 +56,7 @@ class _CameraScreenState extends State<CameraScreen>
     final preferences = AppPreferences.instance;
     _ratio = preferences.defaultRatio;
     _gridEnabled = preferences.gridEnabled;
+    _configuredResolution = preferences.defaultResolution;
     _flashMode = _flashModeFrom(preferences.defaultFlash);
     LocationService.instance.startCompass();
     _initializeCamera();
@@ -118,12 +120,22 @@ class _CameraScreenState extends State<CameraScreen>
           : _cameraIndex.clamp(0, _cameras.length - 1);
       CameraController? controller;
       CameraException? lastError;
-      for (final preset in [
+      final requestedPreset = _resolutionPreset(
+        AppPreferences.instance.defaultResolution,
+      );
+      final fallbackPresets = <ResolutionPreset>[
         ResolutionPreset.max,
+        ResolutionPreset.ultraHigh,
         ResolutionPreset.veryHigh,
         ResolutionPreset.high,
         ResolutionPreset.medium,
-      ]) {
+        ResolutionPreset.low,
+      ];
+      final presets = <ResolutionPreset>[
+        requestedPreset,
+        ...fallbackPresets.where((preset) => preset != requestedPreset),
+      ];
+      for (final preset in presets) {
         final candidate = CameraController(
           _cameras[_cameraIndex],
           preset,
@@ -167,11 +179,29 @@ class _CameraScreenState extends State<CameraScreen>
       setState(() {
         _camera = controller;
         _cameraError = null;
+        _configuredResolution = AppPreferences.instance.defaultResolution;
       });
     } on CameraException catch (error) {
       if (mounted) setState(() => _cameraError = _cameraMessage(error));
     } catch (error) {
       if (mounted) setState(() => _cameraError = 'Kamera gagal dibuka: $error');
+    }
+  }
+
+  ResolutionPreset _resolutionPreset(String value) {
+    switch (value) {
+      case 'low':
+        return ResolutionPreset.low;
+      case 'medium':
+        return ResolutionPreset.medium;
+      case 'high':
+        return ResolutionPreset.high;
+      case 'veryHigh':
+        return ResolutionPreset.veryHigh;
+      case 'ultraHigh':
+        return ResolutionPreset.ultraHigh;
+      default:
+        return ResolutionPreset.max;
     }
   }
 
@@ -273,7 +303,8 @@ class _CameraScreenState extends State<CameraScreen>
       (camera) => camera.lensDirection == preferredDirection,
     );
     final shouldReinitialize =
-        preferredIndex >= 0 && preferredIndex != _cameraIndex;
+        (preferredIndex >= 0 && preferredIndex != _cameraIndex) ||
+        preferences.defaultResolution != _configuredResolution;
     final oldController = shouldReinitialize ? _camera : null;
     setState(() {
       _ratio = preferences.defaultRatio;
