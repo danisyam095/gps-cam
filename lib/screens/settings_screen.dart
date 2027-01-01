@@ -92,6 +92,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: (value) => _integer('jpegQuality', value),
           ),
           _dropdown<String>(
+            icon: Icons.high_quality_outlined,
+            title: 'Resolusi kamera',
+            value: prefs.defaultResolution,
+            values: const [
+              'max',
+              'ultraHigh',
+              'veryHigh',
+              'high',
+              'medium',
+              'low',
+            ],
+            labels: const {
+              'max': 'Maksimum',
+              'ultraHigh': 'Sangat tinggi+',
+              'veryHigh': 'Sangat tinggi',
+              'high': 'Tinggi',
+              'medium': 'Sedang',
+              'low': 'Rendah',
+            },
+            onChanged: (value) => _string('defaultResolution', value),
+          ),
+          _dropdown<String>(
             icon: Icons.flash_auto_outlined,
             title: 'Flash default',
             value: prefs.defaultFlash,
