@@ -369,6 +369,26 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
+  Future<void> _applyZoomLevel(
+    CameraController controller,
+    double value,
+  ) async {
+    try {
+      await controller.setZoomLevel(value);
+    } on CameraException catch (error) {
+      if (mounted) {
+        _showCameraNotice(
+          'Zoom tidak dapat diterapkan: ${error.description ?? error.code}',
+          isError: true,
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        _showCameraNotice('Gagal mengatur zoom: $error', isError: true);
+      }
+    }
+  }
+
   Future<void> _showZoomPicker() async {
     final controller = _camera;
     if (controller == null || !controller.value.isInitialized) return;
@@ -418,7 +438,7 @@ class _CameraScreenState extends State<CameraScreen>
                     onChanged: (value) {
                       setSheetState(() => level = value);
                       setState(() => _zoomLevel = value);
-                      unawaited(controller.setZoomLevel(value));
+                      unawaited(_applyZoomLevel(controller, value));
                     },
                   ),
                   Row(
