@@ -62,7 +62,8 @@ jobs:
               raise SystemExit("android/app/build.gradle.kts tidak ditemukan; periksa template Flutter Android.")
 
           source = path.read_text()
-          if "signingConfigs" not in source:
+          # Detect the actual declaration block, not references such as getByName("debug").
+          if not re.search(r'(?m)^\s*signingConfigs\s*\{', source):
               signing = '''
               signingConfigs {
                   create("release") {
