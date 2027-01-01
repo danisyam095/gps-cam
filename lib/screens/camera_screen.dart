@@ -179,6 +179,7 @@ class _CameraScreenState extends State<CameraScreen>
       setState(() {
         _camera = controller;
         _cameraError = null;
+        _zoomLevel = 1.0;
         _configuredResolution = AppPreferences.instance.defaultResolution;
       });
     } on CameraException catch (error) {
