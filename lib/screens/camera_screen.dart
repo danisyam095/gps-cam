@@ -770,14 +770,14 @@ class _CameraScreenState extends State<CameraScreen>
               bottom: AppPreferences.instance.watermarkPosition == 'bottom'
                   ? 14
                   : null,
-              child: Transform.scale(
-                scale: AppPreferences.instance.watermarkScale,
-                alignment:
-                    AppPreferences.instance.watermarkPosition == 'top'
-                    ? Alignment.topCenter
-                    : Alignment.bottomCenter,
-                child: RepaintBoundary(
-                  key: _overlayKey,
+              child: RepaintBoundary(
+                key: _overlayKey,
+                child: Transform.scale(
+                  scale: AppPreferences.instance.watermarkScale,
+                  alignment:
+                      AppPreferences.instance.watermarkPosition == 'top'
+                      ? Alignment.topCenter
+                      : Alignment.bottomCenter,
                   child: _LocationOverlay(
                     snapshot: _location,
                     capturedAt: _overlayCapturedAt ?? DateTime.now(),
@@ -1079,7 +1079,7 @@ class _LocationOverlay extends StatelessWidget {
       if (snapshot?.speed != null)
         'Kecepatan ${(snapshot!.speed * 3.6).toStringAsFixed(1)} km/j',
       if (snapshot?.heading != null)
-        'Arah ${snapshot!.heading!.toStringAsFixed(0)}°',
+        'Arah ${snapshot!.heading.toStringAsFixed(0)}°',
     ];
 
     return Container(
