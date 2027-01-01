@@ -168,6 +168,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ]),
         _section('Lokasi & GPS', [
+          _dropdown<String>(
+            icon: Icons.gps_fixed,
+            title: 'Presisi lokasi',
+            subtitle: 'Mengatur permintaan akurasi GPS dan konsumsi daya.',
+            value: prefs.locationPrecision,
+            values: const ['best', 'high', 'medium', 'low'],
+            labels: const {
+              'best': 'Terbaik',
+              'high': 'Tinggi',
+              'medium': 'Seimbang',
+              'low': 'Hemat daya',
+            },
+            onChanged: (value) => _string('locationPrecision', value),
+          ),
           _settingTile(
             icon: Icons.gps_fixed,
             title: 'Sumber Lokasi',
