@@ -20,6 +20,7 @@ Camera features depend on hardware and device drivers. Tap focus/exposure and zo
 ## Compatibility
 
 - Android API 24 (Android 7.0) is the minimum supported version.
+- Flutter 3.47+ and Dart 3.14+ are required by the locked dependency graph.
 - Application ID: `com.danisyam095.gps_cam`.
 - JPEG is the current exported image format.
 - The map requires an internet connection to retrieve OpenStreetMap tiles. Avoid bulk tile downloads and follow the [OpenStreetMap Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/).
