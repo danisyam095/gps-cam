@@ -1,71 +1,77 @@
 # GPS Cam
 
-**GPS Cam — Simple GPS Camera**  
+**GPS Cam — GPS Camera**  
 Capture. Locate. Remember.
 
-A lightweight Android-first GPS camera built with Flutter. The interface follows the approved GPS Cam design: dark forest-green surfaces, lime accents, a large camera preview, a GPS information overlay, a four-column gallery, photo details, a photo map, and settings.
+**Download APK:** [GPS Cam for Android](https://github.com/danisyam095/gps-cam/releases/latest/download/gps-cam.apk)
+
+GPS Cam is an Android-first GPS camera built with Flutter. Its visual identity uses dark forest-green surfaces, lime accents, a live camera preview, GPS metadata, a four-column local gallery, photo details, a photo map, and persistent settings.
 
 ## Features
 
-- Camera preview, front/back camera switching, flash, capture timer, grid guide, and optional output crop ratio.
-- Captures remain usable if GPS is unavailable; location fields are marked unavailable rather than fabricated.
-- GPS coordinates, reverse-geocoded address, accuracy, altitude, speed, compass heading, date, and time are stamped onto captured photos.
-- Photos and metadata are stored locally; the stamped photo is also saved to the device photo gallery when permission is granted.
-- Four-column gallery, date sections, favorites, photo detail, sharing, copying coordinates, and deletion.
-- Dark green and lime interface; splash screen credits Dani Syam.
-- MIT license.
+- First-run camera/location permission explanation, live camera preview with front/rear switching, flash modes, capture timer, tap-to-focus/exposure where supported, zoom, selectable resolution presets with device fallback, a 3 × 3 grid, and aspect-ratio crop options.
+- GPS coordinates, reverse-geocoded address, reported accuracy, altitude, speed, and available heading. A stationary movement heading is not presented as a compass reading.
+- Burned-in photo watermark with configurable fields, custom title/note, top/bottom position, text color, size, and background opacity.
+- Local photo persistence with metadata, four-column gallery, date grouping, favorites, filtering, multi-select sharing/deletion, photo details, and coordinate copying.
+- Interactive photo map using OpenStreetMap tiles. No proprietary map API key is embedded. OpenStreetMap attribution is shown in the map.
+- Persistent defaults for JPEG quality, camera lens, resolution preset, flash, grid, GPS accuracy preference, image ratio, gallery saving, and watermark settings.
+- Photos can still be captured without a GPS fix. Missing coordinates and addresses remain unavailable; they are never replaced with fabricated values.
+
+Camera features depend on hardware and device drivers. Tap focus/exposure and zoom may be unavailable on some cameras. GPS accuracy, compass hardware, and reverse geocoding depend on the device and operating environment.
 
 ## Compatibility
 
-The app adapts its layout to device dimensions and uses the camera resolutions exposed by the device. Camera lens count, flash, GPS quality, compass sensors, and available camera resolutions vary by phone; unavailable hardware is handled without assuming that every device has the same capabilities.
-
-Android 7.0+ devices are supported. Support for older Android versions is not claimed.
-
-Do not commit a real API key. Restrict the key to the Android package and signing certificate used by your build.
+- Android API 24 (Android 7.0) is the minimum supported version.
+- Flutter 3.47+ and Dart 3.14+ are required by the locked dependency graph.
+- Application ID: `com.danisyam095.gps_cam`.
+- JPEG is the current exported image format.
+- The map requires an internet connection to retrieve OpenStreetMap tiles. Avoid bulk tile downloads and follow the [OpenStreetMap Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/).
 
 ## Android project
 
-This repository includes the Android runner only. It was generated with:
+The repository includes the Android runner and bootstrap resources. To generate the runner only if it is missing, then apply the GPS Cam manifest and minimum SDK configuration:
 
 ```bash
 flutter create --platforms=android --org com.danisyam095 --project-name gps_cam .
+bash tool/bootstrap_android.sh
+flutter pub get
+flutter run
 ```
 
-Android API 24 is the minimum supported Android version.
-
-To generate the Android runner if it is missing, then apply the GPS Cam manifest, Maps resource, and minimum SDK configuration:
+## Tests and local builds
 
 ```bash
-bash tool/bootstrap_android.sh
+flutter pub get
+flutter analyze
+flutter test
 ```
 
-After setup, use `flutter pub get` and `flutter run` as usual.
+The GitHub Actions Flutter CI also builds a release APK and App Bundle using a CI-only debug signing key. These artifacts validate the Android release build graph and are **not production signing artifacts**.
 
-## Build APK
+## Signed Android releases
 
-For a signed GitHub Release APK, create a persistent Android upload keystore and add these repository Actions secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Keep the keystore and passwords private; do not commit them.
+Production releases require one persistent Android upload keystore. Configure these repository Actions secrets:
 
-Generate a keystore once and back it up safely:
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+Create the keystore once and store a secure backup outside the repository:
 
 ```bash
 keytool -genkeypair -v -keystore gps-cam-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias gps-cam
 base64 -w 0 gps-cam-upload.jks
 ```
 
-Store the base64 output as `ANDROID_KEYSTORE_BASE64`. Use the keystore password and alias you chose for the other secrets. Reuse this same keystore for every release so users can install future APK updates over the previous version.
+Store the base64 output and credentials in the four Actions secrets. Reuse the same keystore for every update. **Never commit the keystore, `android/key.properties`, or passwords.** The Gradle release build fails when production signing is not configured; it does not silently publish an APK signed with the debug key.
 
-```bash
-flutter pub get
-bash tool/bootstrap_android.sh
-flutter analyze
-flutter test
-flutter build apk --release
-```
+For a release, update `pubspec.yaml` and `RELEASE_NOTES.md`, then run **Actions → Android Release → Run workflow** on the intended branch. The workflow creates or updates the matching `v<version>` GitHub Release and attaches `gps-cam.apk`, `gps-cam.aab`, checksums, and build metadata as separate downloadable files (not a ZIP). A matching `v<version>` tag push is also supported. See [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Data and privacy
 
-Photos and their location metadata are stored on-device. The app requests camera, precise/coarse location, and photo-library write permission only where needed. There is no GPS Cam backend or account requirement in this version.
+Photos and their location metadata are stored in the application's private local storage. There is no GPS Cam account or application backend. Camera and location permissions are requested for the related features. When the photo map is open, the app retrieves map tiles from OpenStreetMap; tile requests necessarily reveal the requested map area to the tile service. The app does not upload photo files or its local photo index to GPS Cam servers.
 
 ## License
 
-GPS Cam is distributed under the MIT License. Third-party packages retain their respective licenses; see pub.dev package metadata and the generated dependency notices when building the app.
+GPS Cam is distributed under the MIT License. Third-party packages retain their own license terms; see `THIRD_PARTY_NOTICES.md` and `pubspec.lock`.

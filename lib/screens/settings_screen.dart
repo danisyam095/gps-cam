@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import '../services/app_preferences.dart';
 import '../services/photo_repository.dart';
+import 'watermark_editor_screen.dart';
 import '../theme.dart';
 import '../widgets/app_header.dart';
 
@@ -22,6 +23,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _string(String key, String value) async {
     await prefs.setString(key, value);
     if (mounted) setState(() {});
+  }
+
+  Future<void> _integer(String key, int value) async {
+    await prefs.setInt(key, value);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openWatermarkEditor() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const WatermarkEditorScreen(),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  void _showPrivacy() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Privasi GPS Cam'),
+        content: const Text(
+          'Foto dan metadata lokasi disimpan di perangkat. GPS Cam tidak mengirim foto atau koordinat ke server milik aplikasi. Peta menggunakan layanan tile OpenStreetMap saat layar peta dibuka. Akses kamera dan lokasi hanya diminta untuk fitur terkait.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -45,10 +78,73 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         _section('Kamera', [
-          _settingTile(
+          _dropdown<int>(
             icon: Icons.high_quality_outlined,
-            title: 'Kualitas Foto',
-            trailing: const Text('Maksimum'),
+            title: 'Kualitas JPEG',
+            value: prefs.jpegQuality,
+            values: const [80, 90, 95, 100],
+            labels: const {
+              80: 'Hemat · 80%',
+              90: 'Tinggi · 90%',
+              95: 'Sangat tinggi · 95%',
+              100: 'Maksimum · 100%',
+            },
+            onChanged: (value) => _integer('jpegQuality', value),
+          ),
+          _dropdown<String>(
+            icon: Icons.high_quality_outlined,
+            title: 'Resolusi kamera',
+            value: prefs.defaultResolution,
+            values: const [
+              'max',
+              'ultraHigh',
+              'veryHigh',
+              'high',
+              'medium',
+              'low',
+            ],
+            labels: const {
+              'max': 'Maksimum',
+              'ultraHigh': 'Sangat tinggi+',
+              'veryHigh': 'Sangat tinggi',
+              'high': 'Tinggi',
+              'medium': 'Sedang',
+              'low': 'Rendah',
+            },
+            onChanged: (value) => _string('defaultResolution', value),
+          ),
+          _dropdown<String>(
+            icon: Icons.flash_auto_outlined,
+            title: 'Flash default',
+            value: prefs.defaultFlash,
+            values: const ['auto', 'off', 'always'],
+            labels: const {
+              'auto': 'Otomatis',
+              'off': 'Mati',
+              'always': 'Aktif',
+            },
+            onChanged: (value) => _string('defaultFlash', value),
+          ),
+          _dropdown<String>(
+            icon: Icons.cameraswitch_outlined,
+            title: 'Kamera default',
+            value: prefs.defaultCamera,
+            values: const ['back', 'front'],
+            labels: const {'back': 'Belakang', 'front': 'Depan'},
+            onChanged: (value) => _string('defaultCamera', value),
+          ),
+          _switch(
+            icon: Icons.grid_on_outlined,
+            title: 'Garis bantu kamera',
+            subtitle: 'Tampilkan grid 3 × 3 pada pratinjau.',
+            value: prefs.gridEnabled,
+            onChanged: (value) => _bool('gridEnabled', value),
+          ),
+          _settingTile(
+            icon: Icons.water_drop_outlined,
+            title: 'Kustomisasi Watermark',
+            subtitle: 'Atur data GPS, posisi, ukuran, warna, dan catatan.',
+            onTap: _openWatermarkEditor,
           ),
           _dropdown(
             icon: Icons.aspect_ratio_outlined,
@@ -72,6 +168,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ]),
         _section('Lokasi & GPS', [
+          _dropdown<String>(
+            icon: Icons.gps_fixed,
+            title: 'Presisi lokasi',
+            subtitle: 'Mengatur permintaan akurasi GPS dan konsumsi daya.',
+            value: prefs.locationPrecision,
+            values: const ['best', 'high', 'medium', 'low'],
+            labels: const {
+              'best': 'Terbaik',
+              'high': 'Tinggi',
+              'medium': 'Seimbang',
+              'low': 'Hemat daya',
+            },
+            onChanged: (value) => _string('locationPrecision', value),
+          ),
           _settingTile(
             icon: Icons.gps_fixed,
             title: 'Sumber Lokasi',
@@ -81,6 +191,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ]),
         _section('Penyimpanan & Data', [
           _settingTile(
+            icon: Icons.folder_outlined,
+            title: 'Penyimpanan lokal',
+            subtitle:
+                '${PhotoRepository.instance.photos.length} foto tersimpan di ruang aplikasi.',
+            trailing: Text(
+              '${(PhotoRepository.instance.totalBytes / (1024 * 1024)).toStringAsFixed(1)} MB',
+              style: const TextStyle(
+                color: GpsCamColors.lime,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          _settingTile(
             icon: Icons.storage_outlined,
             title: 'Penyimpanan Foto',
             subtitle: 'Pilih lokasi penyimpanan foto hasil capture.',
@@ -88,15 +211,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               prefs.saveToGallery ? 'Internal + Galeri' : 'Internal',
             ),
             onTap: _choosePhotoStorage,
-          ),
-          _settingTile(
-            icon: Icons.cloud_upload_outlined,
-            title: 'Cadangkan Otomatis',
-            subtitle: 'Perlu konfigurasi server penyimpanan.',
-            trailing: const Switch(value: false, onChanged: null),
-            onTap: () => _message(
-              'Cadangan cloud belum tersedia. Konfigurasi endpoint dan kredensial server diperlukan.',
-            ),
           ),
           _settingTile(
             icon: Icons.delete_outline,
@@ -108,24 +222,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ]),
         _section('Umum', [
           _settingTile(
-            icon: Icons.palette_outlined,
-            title: 'Tema',
-            trailing: const Text('Gelap (Dark)'),
-          ),
-          _settingTile(
-            icon: Icons.translate,
-            title: 'Bahasa',
-            trailing: const Text('Indonesia'),
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privasi',
+            subtitle: 'Pelajari bagaimana foto dan lokasi disimpan.',
+            onTap: _showPrivacy,
           ),
           _settingTile(
             icon: Icons.info_outline,
             title: 'Tentang Aplikasi',
-            subtitle: 'Versi 1.0.0 · GPS Cam · Dibuat oleh Dani Syam',
+            subtitle: 'GPS Cam · Dibuat oleh Dani Syam',
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showAboutDialog(
               context: context,
               applicationName: 'GPS Cam',
-              applicationVersion: '1.0.0',
+              applicationVersion: '1.1.0',
               applicationLegalese: 'MIT License · Dibuat oleh Dani Syam',
             ),
           ),

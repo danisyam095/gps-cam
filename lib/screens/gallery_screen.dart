@@ -6,6 +6,7 @@ import '../services/photo_repository.dart';
 import '../theme.dart';
 import '../widgets/app_header.dart';
 import 'photo_detail_screen.dart';
+import 'photo_map_screen.dart';
 
 class GalleryScreen extends StatefulWidget {
   const GalleryScreen({super.key});
@@ -185,6 +186,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
     }
   }
 
+  Future<void> _openMap() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PhotoMapScreen()),
+    );
+    _reload();
+  }
+
   Future<void> _open(PhotoRecord photo) async {
     if (_selected.isNotEmpty) {
       setState(() {
@@ -252,6 +260,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              IconButton(
+                tooltip: 'Peta foto',
+                onPressed: _openMap,
+                icon: const Icon(Icons.map_outlined),
+              ),
               IconButton(
                 onPressed: () => setState(() => _searching = !_searching),
                 icon: const Icon(Icons.search_rounded),

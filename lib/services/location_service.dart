@@ -4,6 +4,8 @@ import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
+import 'app_preferences.dart';
+
 class LocationSnapshot {
   const LocationSnapshot({
     required this.latitude,
@@ -11,7 +13,7 @@ class LocationSnapshot {
     required this.accuracy,
     required this.altitude,
     required this.speed,
-    required this.heading,
+    this.heading,
     required this.address,
   });
 
@@ -20,7 +22,7 @@ class LocationSnapshot {
   final double accuracy;
   final double altitude;
   final double speed;
-  final double heading;
+  final double? heading;
   final String address;
 
   String get accuracyLabel {
@@ -61,10 +63,16 @@ class LocationService {
       return null;
     }
 
+    final accuracy = switch (AppPreferences.instance.locationPrecision) {
+      'best' => LocationAccuracy.best,
+      'medium' => LocationAccuracy.medium,
+      'low' => LocationAccuracy.low,
+      _ => LocationAccuracy.high,
+    };
     final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 12),
+      locationSettings: LocationSettings(
+        accuracy: accuracy,
+        timeLimit: const Duration(seconds: 12),
       ),
     );
 
@@ -101,7 +109,7 @@ class LocationService {
       accuracy: position.accuracy,
       altitude: position.altitude,
       speed: math.max(0.0, position.speed),
-      heading: _compassHeading ?? position.heading,
+      heading: _compassHeading ?? (position.speed >= 0.5 ? position.heading : null),
       address: address,
     );
   }
