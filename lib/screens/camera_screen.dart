@@ -31,7 +31,6 @@ class _CameraScreenState extends State<CameraScreen>
   FlashMode _flashMode = FlashMode.auto;
   bool _gridEnabled = false;
   double _zoomLevel = 1.0;
-  String _configuredResolution = 'max';
   int _timerSeconds = 0;
   String _ratio = 'Asli';
   bool _busy = false;
@@ -57,7 +56,6 @@ class _CameraScreenState extends State<CameraScreen>
     final preferences = AppPreferences.instance;
     _ratio = preferences.defaultRatio;
     _gridEnabled = preferences.gridEnabled;
-    _configuredResolution = preferences.defaultResolution;
     _flashMode = _flashModeFrom(preferences.defaultFlash);
     LocationService.instance.startCompass();
     _initializeCamera();
@@ -76,9 +74,11 @@ class _CameraScreenState extends State<CameraScreen>
 
   Future<void> _openGallery() async {
     if (_busy) return;
+    final navigator = Navigator.of(context);
     await _suspendForSecondaryRoute();
     try {
-      await Navigator.of(context).push<void>(
+      if (!mounted) return;
+      await navigator.push<void>(
         MaterialPageRoute(
           builder: (_) =>
               const Scaffold(body: SafeArea(child: GalleryScreen())),
@@ -187,7 +187,6 @@ class _CameraScreenState extends State<CameraScreen>
         _camera = controller;
         _cameraError = null;
         _zoomLevel = 1.0;
-        _configuredResolution = AppPreferences.instance.defaultResolution;
       });
     } on CameraException catch (error) {
       if (mounted) setState(() => _cameraError = _cameraMessage(error));
@@ -340,9 +339,11 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _openSettings() async {
+    final navigator = Navigator.of(context);
     await _suspendForSecondaryRoute();
     try {
-      await Navigator.of(context).push<void>(
+      if (!mounted) return;
+      await navigator.push<void>(
         MaterialPageRoute(
           builder: (_) =>
               const Scaffold(body: SafeArea(child: SettingsScreen())),
@@ -1029,8 +1030,8 @@ class _CameraScreenState extends State<CameraScreen>
                     valueLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: accent,
+                    style: const TextStyle(
+                      color: GpsCamColors.white,
                       fontSize: 9,
                     ),
                   ),
