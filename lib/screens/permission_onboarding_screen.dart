@@ -18,14 +18,16 @@ class PermissionOnboardingScreen extends StatefulWidget {
 class _PermissionOnboardingScreenState
     extends State<PermissionOnboardingScreen> {
   bool _working = false;
+  bool _permissionChecked = false;
   bool _locationDeniedForever = false;
   String? _statusMessage;
 
-  Future<void> _continue() async {
+  Future<void> _requestLocationPermission() async {
     if (_working) return;
     setState(() {
       _working = true;
       _statusMessage = null;
+      _locationDeniedForever = false;
     });
 
     try {
@@ -37,11 +39,11 @@ class _PermissionOnboardingScreenState
 
       if (!enabled) {
         _statusMessage =
-            'Layanan lokasi sedang nonaktif. Anda tetap dapat mengambil foto; data GPS akan tersedia setelah lokasi diaktifkan.';
+            'Layanan lokasi sedang nonaktif. Anda tetap dapat mengambil foto; data GPS tersedia setelah lokasi diaktifkan.';
       } else if (permission == LocationPermission.deniedForever) {
         _locationDeniedForever = true;
         _statusMessage =
-            'Izin lokasi diblokir. Anda tetap dapat menggunakan kamera tanpa koordinat GPS.';
+            'Izin lokasi diblokir. Buka Pengaturan Android untuk mengaktifkannya, atau lanjutkan tanpa koordinat GPS.';
       } else if (permission == LocationPermission.denied) {
         _statusMessage =
             'Izin lokasi belum diberikan. Anda tetap dapat menggunakan kamera tanpa koordinat GPS.';
@@ -55,11 +57,10 @@ class _PermissionOnboardingScreenState
     }
 
     if (!mounted) return;
-    setState(() => _working = false);
-    await Future<void>.delayed(const Duration(milliseconds: 450));
-    if (!mounted) return;
-    await AppPreferences.instance.setBool('onboardingCompleted', true);
-    widget.onCompleted();
+    setState(() {
+      _working = false;
+      _permissionChecked = true;
+    });
   }
 
   Future<void> _openAppSettings() async {
@@ -69,6 +70,11 @@ class _PermissionOnboardingScreenState
         _statusMessage = 'Pengaturan aplikasi tidak dapat dibuka.';
       });
     }
+  }
+
+  Future<void> _startApp() async {
+    await AppPreferences.instance.setBool('onboardingCompleted', true);
+    if (mounted) widget.onCompleted();
   }
 
   @override
@@ -146,20 +152,38 @@ class _PermissionOnboardingScreenState
                     ),
                   ],
                   const SizedBox(height: 18),
-                  FilledButton.icon(
-                    onPressed: _working ? null : _continue,
-                    icon: _working
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.arrow_forward_rounded),
-                    label: Text(
-                      _working ? 'Memeriksa izin...' : 'Lanjutkan',
+                  if (!_permissionChecked)
+                    FilledButton.icon(
+                      onPressed:
+                          _working ? null : _requestLocationPermission,
+                      icon: _working
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.my_location_outlined),
+                      label: Text(
+                        _working ? 'Memeriksa izin...' : 'Periksa izin lokasi',
+                      ),
+                    )
+                  else
+                    FilledButton.icon(
+                      onPressed: _startApp,
+                      icon: const Icon(Icons.arrow_forward_rounded),
+                      label: const Text('Mulai gunakan GPS Cam'),
+                    ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _working ? null : _startApp,
+                    child: Text(
+                      _permissionChecked
+                          ? 'Selesai'
+                          : 'Lanjutkan tanpa mengaktifkan GPS',
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   const Text(
                     'GPS Cam menyimpan foto dan metadata secara lokal. Foto dan koordinat tidak diunggah ke server GPS Cam.',
                     textAlign: TextAlign.center,
