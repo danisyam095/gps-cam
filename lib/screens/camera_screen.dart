@@ -565,7 +565,8 @@ class _CameraScreenState extends State<CameraScreen>
         'previewWidth': previewWidth,
         'overlayPixelRatio': overlayPixelRatio,
         'overlayLeft': 12.0,
-        'overlayBottom': 14.0,
+        'overlayBottom': AppPreferences.instance.watermarkPosition == 'bottom' ? 14.0 : null,
+        'overlayTop': AppPreferences.instance.watermarkPosition == 'top' ? 14.0 : null,
       });
       final bytes = result['bytes'] as Uint8List;
       final width = result['width'] as int;
