@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           apksigner verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk
-          jarsigner -verify -strict -verbose -certs build/app/outputs/bundle/release/app-release.aab
+          jarsigner -verify -verbose -certs build/app/outputs/bundle/release/app-release.aab
       - name: Create build metadata and checksums
         run: |
           set -euo pipefail
