@@ -24,6 +24,7 @@ class AppPreferences {
   int get jpegQuality => prefs.getInt('jpegQuality') ?? 95;
   String get defaultFlash => prefs.getString('defaultFlash') ?? 'auto';
   String get defaultCamera => prefs.getString('defaultCamera') ?? 'back';
+  String get defaultResolution => prefs.getString('defaultResolution') ?? 'max';
   bool get gridEnabled => prefs.getBool('gridEnabled') ?? false;
 
   bool get watermarkShowCoordinates =>
