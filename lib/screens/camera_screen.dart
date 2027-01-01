@@ -1221,7 +1221,7 @@ class _LocationOverlay extends StatelessWidget {
                   Text(
                     time,
                     style: const TextStyle(
-                      color: GpsCamColors.white,
+                      color: accent,
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1246,7 +1246,7 @@ class _LocationOverlay extends StatelessWidget {
                     child: Text(
                       snapshot!.address,
                       style: const TextStyle(
-                        color: GpsCamColors.white,
+                        color: accent,
                         fontSize: 10,
                         height: 1.15,
                       ),
@@ -1261,7 +1261,7 @@ class _LocationOverlay extends StatelessWidget {
               child: Text(
                 details.join('  •  '),
                 style: const TextStyle(
-                  color: GpsCamColors.white,
+                  color: accent,
                   fontSize: 9,
                 ),
               ),
@@ -1272,7 +1272,7 @@ class _LocationOverlay extends StatelessWidget {
               child: Text(
                 preferences.watermarkNote.trim(),
                 style: const TextStyle(
-                  color: GpsCamColors.white,
+                  color: accent,
                   fontSize: 10,
                   fontStyle: FontStyle.italic,
                 ),
