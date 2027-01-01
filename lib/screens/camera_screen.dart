@@ -48,6 +48,7 @@ class _CameraScreenState extends State<CameraScreen>
   String? _deviceName;
   Future<void>? _cameraInitialization;
   bool _paused = false;
+  bool _routeCovered = false;
 
   @override
   void initState() {
@@ -75,11 +76,17 @@ class _CameraScreenState extends State<CameraScreen>
 
   Future<void> _openGallery() async {
     if (_busy) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => const Scaffold(body: SafeArea(child: GalleryScreen())),
-      ),
-    );
+    await _suspendForSecondaryRoute();
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              const Scaffold(body: SafeArea(child: GalleryScreen())),
+        ),
+      );
+    } finally {
+      if (mounted) await _resumeAfterSecondaryRoute();
+    }
     await _loadLatest();
   }
 
@@ -100,7 +107,7 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _initializeCameraController() async {
     try {
       _cameras = await availableCameras();
-      if (_paused || !mounted) return;
+      if (_paused || _routeCovered || !mounted) return;
       if (_cameras.isEmpty) {
         if (mounted) {
           setState(
@@ -172,7 +179,7 @@ class _CameraScreenState extends State<CameraScreen>
         await controller.dispose();
         return;
       }
-      if (_paused) {
+      if (_paused || _routeCovered) {
         await controller.dispose();
         return;
       }
@@ -239,12 +246,41 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
+  Future<void> _suspendForSecondaryRoute() async {
+    _routeCovered = true;
+    _gpsTimer?.cancel();
+    _gpsTimer = null;
+    await LocationService.instance.dispose();
+    final pending = _cameraInitialization;
+    if (pending != null) {
+      await pending;
+    }
+    final controller = _camera;
+    _camera = null;
+    if (mounted) setState(() {});
+    await controller?.dispose();
+  }
+
+  Future<void> _resumeAfterSecondaryRoute() async {
+    if (!mounted) return;
+    _routeCovered = false;
+    if (_paused) return;
+
+    LocationService.instance.startCompass();
+    _gpsTimer ??= Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _refreshLocation(),
+    );
+    await _refreshLocation();
+    await _resumeCamera();
+  }
+
   Future<void> _resumeCamera() async {
     final pending = _cameraInitialization;
     if (pending != null) {
       await pending;
     }
-    if (mounted && !_paused && _camera == null) {
+    if (mounted && !_paused && !_routeCovered && _camera == null) {
       await _initializeCamera();
     }
   }
@@ -256,6 +292,7 @@ class _CameraScreenState extends State<CameraScreen>
       _paused = true;
       _gpsTimer?.cancel();
       _gpsTimer = null;
+      unawaited(LocationService.instance.dispose());
       final controller = _camera;
       _camera = null;
       if (controller != null) {
@@ -263,12 +300,15 @@ class _CameraScreenState extends State<CameraScreen>
       }
     } else if (state == AppLifecycleState.resumed) {
       _paused = false;
-      unawaited(_resumeCamera());
-      _refreshLocation();
-      _gpsTimer ??= Timer.periodic(
-        const Duration(seconds: 30),
-        (_) => _refreshLocation(),
-      );
+      if (!_routeCovered) {
+        LocationService.instance.startCompass();
+        unawaited(_resumeCamera());
+        _refreshLocation();
+        _gpsTimer ??= Timer.periodic(
+          const Duration(seconds: 30),
+          (_) => _refreshLocation(),
+        );
+      }
     }
   }
 
@@ -300,42 +340,24 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _openSettings() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => const Scaffold(body: SafeArea(child: SettingsScreen())),
-      ),
-    );
+    await _suspendForSecondaryRoute();
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              const Scaffold(body: SafeArea(child: SettingsScreen())),
+        ),
+      );
+    } finally {
+      if (mounted) await _resumeAfterSecondaryRoute();
+    }
     if (!mounted) return;
     final preferences = AppPreferences.instance;
-    final preferredDirection = preferences.defaultCamera == 'front'
-        ? CameraLensDirection.front
-        : CameraLensDirection.back;
-    final preferredIndex = _cameras.indexWhere(
-      (camera) => camera.lensDirection == preferredDirection,
-    );
-    final shouldReinitialize =
-        (preferredIndex >= 0 && preferredIndex != _cameraIndex) ||
-        preferences.defaultResolution != _configuredResolution;
-    final oldController = shouldReinitialize ? _camera : null;
     setState(() {
       _ratio = preferences.defaultRatio;
       _gridEnabled = preferences.gridEnabled;
       _flashMode = _flashModeFrom(preferences.defaultFlash);
-      if (shouldReinitialize) {
-        _cameraIndex = preferredIndex;
-        _camera = null;
-      }
     });
-    await oldController?.dispose();
-    if (shouldReinitialize) {
-      await _initializeCamera();
-    } else {
-      try {
-        await _camera?.setFlashMode(_flashMode);
-      } catch (_) {
-        _showCameraNotice('Flash tidak didukung kamera ini.', isError: true);
-      }
-    }
   }
 
   Future<void> _setFocusAndExposure(Offset position) async {
