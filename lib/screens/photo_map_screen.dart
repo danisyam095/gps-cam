@@ -12,7 +12,9 @@ import 'photo_detail_screen.dart';
 
 /// Interactive, key-free photo map using OpenStreetMap raster tiles.
 class PhotoMapScreen extends StatefulWidget {
-  const PhotoMapScreen({super.key});
+  const PhotoMapScreen({super.key, this.focusPhotoId});
+
+  final String? focusPhotoId;
 
   @override
   State<PhotoMapScreen> createState() => _PhotoMapScreenState();
@@ -94,6 +96,10 @@ class _PhotoMapScreenState extends State<PhotoMapScreen> {
 
   LatLng? get _initialCenter {
     final photos = _locatedPhotos;
+    final focused = photos.where((photo) => photo.id == widget.focusPhotoId);
+    if (focused.isNotEmpty) {
+      return LatLng(focused.first.latitude!, focused.first.longitude!);
+    }
     if (photos.isNotEmpty) {
       return LatLng(photos.first.latitude!, photos.first.longitude!);
     }
