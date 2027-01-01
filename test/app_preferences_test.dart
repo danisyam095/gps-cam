@@ -14,6 +14,9 @@ void main() {
     expect(preferences.jpegQuality, 95);
     expect(preferences.defaultFlash, 'auto');
     expect(preferences.defaultCamera, 'back');
+    expect(preferences.defaultResolution, 'max');
+    expect(preferences.locationPrecision, 'high');
+    expect(preferences.onboardingCompleted, isFalse);
     expect(preferences.gridEnabled, isFalse);
     expect(preferences.watermarkShowCoordinates, isTrue);
     expect(preferences.watermarkPosition, 'bottom');
@@ -21,11 +24,15 @@ void main() {
     await preferences.setInt('jpegQuality', 90);
     await preferences.setString('defaultFlash', 'off');
     await preferences.setBool('gridEnabled', true);
+    await preferences.setString('locationPrecision', 'best');
+    await preferences.setBool('onboardingCompleted', true);
     await preferences.setDouble('watermarkScale', 1.2);
 
     expect(preferences.jpegQuality, 90);
     expect(preferences.defaultFlash, 'off');
     expect(preferences.gridEnabled, isTrue);
+    expect(preferences.locationPrecision, 'best');
+    expect(preferences.onboardingCompleted, isTrue);
     expect(preferences.watermarkScale, 1.2);
   });
 }
