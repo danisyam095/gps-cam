@@ -12,6 +12,7 @@ class PhotoRepository {
   List<PhotoRecord> _photos = [];
 
   List<PhotoRecord> get photos => List.unmodifiable(_photos);
+  int get totalBytes => _photos.fold(0, (total, photo) => total + photo.bytes);
   Future<void> _persistQueue = Future<void>.value();
 
   Future<void> initialize() async {
