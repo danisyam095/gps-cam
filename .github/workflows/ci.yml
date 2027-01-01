@@ -36,7 +36,7 @@ jobs:
       - name: Prepare Android project
         run: bash tool/bootstrap_android.sh
       - name: Resolve dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Export resolved dependency lock for reproducibility
         run: |
           echo '--- GPS_CAM_LOCKFILE_BEGIN ---'
