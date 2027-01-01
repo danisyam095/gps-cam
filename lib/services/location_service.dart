@@ -11,7 +11,7 @@ class LocationSnapshot {
     required this.accuracy,
     required this.altitude,
     required this.speed,
-    required this.heading,
+    this.heading,
     required this.address,
   });
 
@@ -20,7 +20,7 @@ class LocationSnapshot {
   final double accuracy;
   final double altitude;
   final double speed;
-  final double heading;
+  final double? heading;
   final String address;
 
   String get accuracyLabel {
@@ -101,7 +101,7 @@ class LocationService {
       accuracy: position.accuracy,
       altitude: position.altitude,
       speed: math.max(0.0, position.speed),
-      heading: _compassHeading ?? position.heading,
+      heading: _compassHeading ?? (position.speed >= 0.5 ? position.heading : null),
       address: address,
     );
   }
