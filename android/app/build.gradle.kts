@@ -8,7 +8,7 @@ plugins {
 val signingPropertiesFile = rootProject.file("key.properties")
 val signingProperties = Properties()
 if (signingPropertiesFile.exists()) {
-    signingPropertiesFile.inputStream().use(signingProperties::load)
+    signingPropertiesFile.inputStream().use { stream -> signingProperties.load(stream) }
 }
 
 val signingKeys = listOf(
