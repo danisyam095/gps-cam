@@ -495,6 +495,11 @@ class _CameraScreenState extends State<CameraScreen>
       }
       final id = capturedAt.microsecondsSinceEpoch.toString();
       final input = await rawFile.readAsBytes();
+      try {
+        await rawFile.delete();
+      } catch (_) {
+        // The camera plugin may already have removed its temporary capture.
+      }
       final path = await PhotoRepository.instance.newPhotoPath(id);
       final file = File(path);
       await file.writeAsBytes(input, flush: true);
@@ -578,11 +583,27 @@ class _CameraScreenState extends State<CameraScreen>
       _showCameraNotice('Foto tersimpan di GPS Cam.');
       if (saveToGallery) unawaited(_saveToGallery(photo.path));
     } catch (error) {
-      if (mounted) {
-        _showCameraNotice(
-          'Foto tersimpan mentah, pemrosesan gagal: $error',
-          isError: true,
-        );
+      try {
+        // Keep an accessible original photo if image compositing fails.
+        final file = File(photo.path);
+        await file.writeAsBytes(input, flush: true);
+        final fallback = photo.copyWith(bytes: input.length);
+        await PhotoRepository.instance.add(fallback);
+        if (mounted) {
+          setState(() => _latest = fallback);
+          _showCameraNotice(
+            'Foto asli tersimpan, tetapi watermark gagal diterapkan: $error',
+            isError: true,
+          );
+        }
+        if (saveToGallery) unawaited(_saveToGallery(photo.path));
+      } catch (saveError) {
+        if (mounted) {
+          _showCameraNotice(
+            'Foto gagal diproses dan disimpan: $saveError',
+            isError: true,
+          );
+        }
       }
     }
   }
