@@ -1006,8 +1006,8 @@ class _CameraScreenState extends State<CameraScreen>
                     valueLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: GpsCamColors.white,
+                    style: TextStyle(
+                      color: accent,
                       fontSize: 9,
                     ),
                   ),
@@ -1240,7 +1240,7 @@ class _LocationOverlay extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     time,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: accent,
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
@@ -1265,7 +1265,7 @@ class _LocationOverlay extends StatelessWidget {
                   Expanded(
                     child: Text(
                       snapshot!.address,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: accent,
                         fontSize: 10,
                         height: 1.15,
@@ -1280,7 +1280,7 @@ class _LocationOverlay extends StatelessWidget {
               padding: const EdgeInsets.only(top: 5),
               child: Text(
                 details.join('  •  '),
-                style: const TextStyle(
+                style: TextStyle(
                   color: accent,
                   fontSize: 9,
                 ),
@@ -1291,7 +1291,7 @@ class _LocationOverlay extends StatelessWidget {
               padding: const EdgeInsets.only(top: 5),
               child: Text(
                 preferences.watermarkNote.trim(),
-                style: const TextStyle(
+                style: TextStyle(
                   color: accent,
                   fontSize: 10,
                   fontStyle: FontStyle.italic,
