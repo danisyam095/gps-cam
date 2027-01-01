@@ -1,10 +1,10 @@
 name: gps_cam
 description: Simple GPS Camera with photo location metadata.
 publish_to: "none"
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
-  sdk: ">=3.12.0 <4.0.0"
+  sdk: ">=3.14.0 <4.0.0"
 
 dependencies:
   flutter:
@@ -19,6 +19,8 @@ dependencies:
   image: ^4.5.4
   sensors_plus: ^7.1.1
   device_info_plus: ^13.3.0
+  flutter_map: ^8.4.0
+  latlong2: ^0.9.1
 
 dev_dependencies:
   flutter_test:

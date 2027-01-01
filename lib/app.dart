@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'screens/home_shell.dart';
+import 'screens/permission_onboarding_screen.dart';
+import 'services/app_preferences.dart';
 import 'theme.dart';
 import 'widgets/splash_screen.dart';
 
@@ -12,6 +14,7 @@ class GpsCamApp extends StatefulWidget {
 
 class _GpsCamAppState extends State<GpsCamApp> {
   bool _ready = false;
+  bool _showOnboarding = !AppPreferences.instance.onboardingCompleted;
 
   @override
   Widget build(BuildContext context) {
@@ -19,11 +22,19 @@ class _GpsCamAppState extends State<GpsCamApp> {
       title: 'GPS Cam',
       debugShowCheckedModeBanner: false,
       theme: GpsCamTheme.dark,
-      home: _ready
-          ? const HomeShell()
-          : SplashScreen(onComplete: () {
-              if (mounted) setState(() => _ready = true);
-            }),
+      home: !_ready
+          ? SplashScreen(
+              onComplete: () {
+                if (mounted) setState(() => _ready = true);
+              },
+            )
+          : _showOnboarding
+          ? PermissionOnboardingScreen(
+              onCompleted: () {
+                if (mounted) setState(() => _showOnboarding = false);
+              },
+            )
+          : const HomeShell(),
     );
   }
 }
