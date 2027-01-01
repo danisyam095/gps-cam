@@ -271,7 +271,7 @@ class _CameraScreenState extends State<CameraScreen>
       const Duration(seconds: 30),
       (_) => _refreshLocation(),
     );
-    await _refreshLocation();
+    unawaited(_refreshLocation());
     await _resumeCamera();
   }
 
@@ -349,15 +349,16 @@ class _CameraScreenState extends State<CameraScreen>
         ),
       );
     } finally {
-      if (mounted) await _resumeAfterSecondaryRoute();
+      if (mounted) {
+        final preferences = AppPreferences.instance;
+        setState(() {
+          _ratio = preferences.defaultRatio;
+          _gridEnabled = preferences.gridEnabled;
+          _flashMode = _flashModeFrom(preferences.defaultFlash);
+        });
+        await _resumeAfterSecondaryRoute();
+      }
     }
-    if (!mounted) return;
-    final preferences = AppPreferences.instance;
-    setState(() {
-      _ratio = preferences.defaultRatio;
-      _gridEnabled = preferences.gridEnabled;
-      _flashMode = _flashModeFrom(preferences.defaultFlash);
-    });
   }
 
   Future<void> _setFocusAndExposure(Offset position) async {
