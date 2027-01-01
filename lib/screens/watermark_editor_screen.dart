@@ -111,8 +111,10 @@ class _WatermarkEditorScreenState extends State<WatermarkEditorScreen> {
               labelText: 'Judul (opsional)',
               hintText: 'Contoh: Dokumentasi lapangan',
             ),
-            onChanged: (value) =>
-                unawaited(_preferences.setString('watermarkTitle', value)),
+            onChanged: (value) {
+              setState(() {});
+              unawaited(_preferences.setString('watermarkTitle', value));
+            },
           ),
           const SizedBox(height: 4),
           TextField(
@@ -122,8 +124,10 @@ class _WatermarkEditorScreenState extends State<WatermarkEditorScreen> {
               labelText: 'Catatan (opsional)',
               hintText: 'Tambahkan keterangan singkat',
             ),
-            onChanged: (value) =>
-                unawaited(_preferences.setString('watermarkNote', value)),
+            onChanged: (value) {
+              setState(() {});
+              unawaited(_preferences.setString('watermarkNote', value));
+            },
           ),
           const SizedBox(height: 16),
           const Text(
